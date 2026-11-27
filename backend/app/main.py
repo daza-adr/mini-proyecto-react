@@ -1,0 +1,27 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import models
+from .database import Base, engine
+from .routes.usuarios import router as usuarios_router
+
+app = FastAPI(title="API de registro", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+app.include_router(usuarios_router)
+
+
+@app.on_event("startup")
+def crear_tablas():
+    Base.metadata.create_all(bind=engine)
+
+
+@app.get("/")
+def inicio():
+    return {"mensaje": "API de registro activa", "documentacion": "/docs"}
