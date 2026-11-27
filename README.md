@@ -18,6 +18,17 @@ npm run dev
 
 Vite muestra la dirección local, normalmente `http://localhost:5173`. El formulario usa `http://127.0.0.1:8000` por defecto. Para cambiarla, crea un archivo `.env` en la raíz con `VITE_API_URL=http://127.0.0.1:8000`.
 
+## Despliegue en Render
+
+El archivo `render.yaml` configura dos servicios gratuitos en la rama `main`: la API FastAPI y el frontend estático.
+
+1. Sube los cambios a GitHub.
+2. En Render, selecciona **New > Blueprint** y conecta `daza-adr/mini-proyecto-react`.
+3. Durante la creación, Render pedirá `DATABASE_URL`. Pega allí la cadena de conexión de Neon; no la añadas a GitHub.
+4. Despliega el Blueprint. La API y el frontend usarán sus URLs `onrender.com` configuradas en el archivo.
+
+Si Render muestra URLs distintas por un conflicto de nombre, actualiza `CORS_ORIGINS` en la API con la URL del frontend y `VITE_API_URL` en el frontend con la URL de la API; guarda y redepliega ambos servicios. El servicio gratuito de FastAPI puede suspenderse cuando no se usa y tardar un poco en responder al primer acceso.
+
 ## Backend
 
 1. En Neon, crea un proyecto/base de datos y copia su cadena de conexión PostgreSQL.
