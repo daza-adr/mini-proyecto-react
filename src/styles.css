@@ -1882,6 +1882,18 @@ main {
   flex: none;
 }
 
+@media (max-width: 900px) {
+  .store-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .store-heading-contact {
+    width: min(100%, 360px);
+  }
+}
+
 .games-catalog {
   scroll-margin-top: 24px;
   margin-bottom: 54px;
