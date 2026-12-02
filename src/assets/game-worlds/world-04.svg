@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#11152d"/><stop offset=".58" stop-color="#284878"/><stop offset="1" stop-color="#72b4ce"/></linearGradient>
+    <radialGradient id="planet"><stop stop-color="#d8fbff"/><stop offset=".35" stop-color="#86daef"/><stop offset="1" stop-color="#86daef" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ice" x2=".8" y2="1"><stop stop-color="#a8efff"/><stop offset=".42" stop-color="#4779a8"/><stop offset="1" stop-color="#202447"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1210" cy="220" r="220" fill="url(#planet)"/>
+  <circle cx="1210" cy="220" r="78" fill="#c6f4ff" opacity=".8"/>
+  <g fill="#d8f6ff" opacity=".8"><circle cx="210" cy="180" r="3"/><circle cx="420" cy="120" r="2"/><circle cx="710" cy="230" r="3"/><circle cx="1440" cy="350" r="3"/></g>
+  <path d="M0 660 170 450 270 525 470 210 650 620 825 335 1010 640 1210 285 1390 585 1510 420 1600 510V900H0Z" fill="#293761"/>
+  <path d="m360 390 110-180 85 194-83-56-47 60Zm365 85 100-140 90 158-80-48-50 48Zm445-70 80-120 77 142-72-45-34 40Z" fill="#dbfbff" opacity=".8"/>
+  <path d="M0 705 255 565l240 135 220-165 225 180 245-145 190 135 225-160V900H0Z" fill="url(#ice)"/>
+  <path d="M0 780q180-60 360 20t380-10 400 10 460-50v150H0Z" fill="#18243e"/>
+  <path d="M250 900 620 725h330l380 175" fill="none" stroke="#8beaff" stroke-width="4" opacity=".58"/>
+  <g fill="#83e9ff"><path d="m205 690 35-90 36 90Z"/><path d="m1330 720 28-74 31 74Z"/></g>
+</svg>

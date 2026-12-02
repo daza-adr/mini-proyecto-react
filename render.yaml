@@ -12,6 +12,12 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        sync: false
       - key: CORS_ORIGINS
         value: https://mini-proyecto-react-web.onrender.com
 

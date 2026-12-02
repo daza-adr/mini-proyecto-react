@@ -1,13 +1,13 @@
-# Mini proyecto React + FastAPI
+# DAZA GameStore
 
-Aplicación React con carrusel de fotos y registro de usuarios conectado a una API FastAPI y PostgreSQL en Neon. La API almacena un hash bcrypt de la contraseña, nunca la contraseña original.
+Catálogo informativo de videojuegos disponibles para PS5. Incluye exclusivos de consola y títulos multiplataforma como GTA VI. Cada ficha muestra descripción, año, ventas reportadas y precios de ejemplo de DAZA GameStore, con atención por WhatsApp. Los precios e imágenes de producto deben actualizarse antes de publicar la tienda.
 
 ## Requisitos
 
 - Node.js
 - npm
-- Python 3.10 o posterior
-- Una base de datos PostgreSQL en Neon
+
+Python 3.10 y PostgreSQL en Neon solo son necesarios para ejecutar la API heredada descrita abajo.
 
 ## Frontend
 
@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Vite muestra la dirección local, normalmente `http://localhost:5173`. El formulario usa `http://127.0.0.1:8000` por defecto. Para cambiarla, crea un archivo `.env` en la raíz con `VITE_API_URL=http://127.0.0.1:8000`.
+Vite muestra la dirección local, normalmente `http://localhost:5173`. El catálogo tiene un carrusel automático con controles manuales y enlaces de consulta por WhatsApp. El catálogo funciona sin la API; el registro y las sesiones de usuario y administrador sí requieren FastAPI. Para crear una cuenta, el nombre debe tener entre 2 y 80 caracteres, el correo debe ser válido y la contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un máximo de 72 bytes UTF-8; la confirmación debe coincidir. Los requisitos aparecen junto a cada campo antes de enviar el formulario. Los precios están en COP como ejemplos editables y deben confirmarse con los valores reales de la tienda antes de publicar. Las imágenes de juegos sin arte autorizado son ilustrativas.
 
 ## Despliegue en Render
 
@@ -24,10 +24,10 @@ El archivo `render.yaml` configura dos servicios gratuitos en la rama `main`: la
 
 1. Sube los cambios a GitHub.
 2. En Render, selecciona **New > Blueprint** y conecta `daza-adr/mini-proyecto-react`.
-3. Durante la creación, Render pedirá `DATABASE_URL`. Pega allí la cadena de conexión de Neon; no la añadas a GitHub.
+3. Durante la creación, Render pedirá `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Pega la conexión de Neon, define credenciales de administrador únicas y genera `SECRET_KEY` con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. No añadas estos valores a GitHub.
 4. Despliega el Blueprint. La API y el frontend usarán sus URLs `onrender.com` configuradas en el archivo.
 
-Si Render muestra URLs distintas por un conflicto de nombre, actualiza `CORS_ORIGINS` en la API con la URL del frontend y `VITE_API_URL` en el frontend con la URL de la API; guarda y redepliega ambos servicios. El servicio gratuito de FastAPI puede suspenderse cuando no se usa y tardar un poco en responder al primer acceso.
+El catálogo es estático, pero las funciones de registro, inicio de sesión y administración requieren que FastAPI esté desplegada y que `VITE_API_URL` apunte a ella. Si no necesitas esas funciones, el frontend puede servirse sin la API.
 
 ## Backend
 
@@ -47,13 +47,15 @@ Si Render muestra URLs distintas por un conflicto de nombre, actualiza `CORS_ORI
    Copy-Item .env.example .env
    ```
 
-4. Abre `backend/.env` y sustituye `DATABASE_URL` por la cadena de conexión de Neon. Debe incluir `sslmode=require`. No compartas ni subas ese archivo; está excluido de Git.
+4. Abre `backend/.env` y configura `DATABASE_URL` con la cadena de conexión de Neon (debe incluir `sslmode=require`), `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Genera una clave segura con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Usa una contraseña de administrador única. No compartas ni subas este archivo; está excluido de Git.
 5. Inicia FastAPI desde la carpeta `backend`:
 
    ```powershell
    python -m uvicorn app.main:app --reload
    ```
 
-Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. La API ofrece `POST /usuarios` para registrar; `GET /usuarios` para listar; `GET /usuarios/{id}` para ver uno; `PUT /usuarios/{id}` para reemplazar sus datos; `PATCH /usuarios/{id}` para editar campos específicos; y `DELETE /usuarios/{id}` para eliminar. Las respuestas nunca incluyen el hash de la contraseña. La tabla `usuarios` se crea en Neon al iniciar la API.
+Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios y `POST /admin/login` autentica al administrador; las operaciones de gestión requieren su token Bearer. El frontend usa estos endpoints para registro, inicio de sesión y administración. Las respuestas nunca incluyen hashes de contraseñas. La tabla `usuarios` se crea en Neon al iniciar la API.
 
-El carrusel de fotos permanece disponible; las imágenes están en `src/assets/images`.
+Para ejecutar las pruebas del backend desde `backend`, usa `python -m unittest discover -s tests`.
+
+Las cifras de ventas de la página son aproximadas y corresponden a anuncios públicos hechos en fechas distintas. Las imágenes de juegos sin arte autorizado son ilustrativas.

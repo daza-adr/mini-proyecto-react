@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import brandLogo from '../assets/daza-gamestore-logo.png';
 
 const initialValues = {
   nombre: '',
@@ -7,22 +8,37 @@ const initialValues = {
   confirmPassword: '',
 };
 
+function getPasswordRequirements(password) {
+  const characterCount = Array.from(password).length;
+  const byteCount = new TextEncoder().encode(password).length;
+
+  return [
+    { label: 'Al menos 8 caracteres', met: characterCount >= 8 },
+    { label: 'Una letra mayúscula (A-Z)', met: /[A-Z]/.test(password) },
+    { label: 'Una letra minúscula (a-z)', met: /[a-z]/.test(password) },
+    { label: 'Un número (0-9)', met: /[0-9]/.test(password) },
+    { label: 'Máximo 72 bytes', met: password.length > 0 && byteCount <= 72 },
+  ];
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
 function validate(values) {
   const errors = {};
-  const nombre = values.nombre.trim();
+  const nombreLength = Array.from(values.nombre.trim()).length;
 
-  if (nombre.length < 2 || nombre.length > 80) {
+  if (nombreLength < 2 || nombreLength > 80) {
     errors.nombre = 'Escribe un nombre de entre 2 y 80 caracteres.';
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+  if (!isValidEmail(values.email)) {
     errors.email = 'Escribe un correo electrónico válido.';
   }
 
-  if (values.password.length < 8) {
-    errors.password = 'La contraseña debe tener al menos 8 caracteres.';
-  } else if (new TextEncoder().encode(values.password).length > 72) {
-    errors.password = 'La contraseña no puede superar 72 bytes.';
+  if (getPasswordRequirements(values.password).some((requirement) => !requirement.met)) {
+    errors.password = 'Completa todos los requisitos indicados para la contraseña.';
   }
 
   if (values.confirmPassword !== values.password || !values.confirmPassword) {
@@ -38,10 +54,12 @@ export default function RegistrationForm() {
   const [message, setMessage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const errors = validate(values);
+  const nombreLength = Array.from(values.nombre.trim()).length;
 
   function handleChange(event) {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
+    setTouched((current) => ({ ...current, [name]: true }));
     setMessage(null);
   }
 
@@ -87,7 +105,10 @@ export default function RegistrationForm() {
 
       setValues(initialValues);
       setTouched({});
-      setMessage({ type: 'success', text: `Cuenta creada para ${result.email}.` });
+      setMessage({
+        type: 'success',
+        text: `Cuenta creada para ${result.email}.`,
+      });
     } catch (error) {
       setMessage({
         type: 'error',
@@ -101,26 +122,67 @@ export default function RegistrationForm() {
   }
 
   const fields = [
-    { name: 'nombre', label: 'Nombre', type: 'text', autoComplete: 'name' },
-    { name: 'email', label: 'Correo electrónico', type: 'email', autoComplete: 'email' },
-    { name: 'password', label: 'Contraseña', type: 'password', autoComplete: 'new-password' },
-    { name: 'confirmPassword', label: 'Confirmar contraseña', type: 'password', autoComplete: 'new-password' },
+    {
+      name: 'nombre',
+      label: 'Nombre',
+      type: 'text',
+      autoComplete: 'name',
+      requirements: [
+        { label: 'Entre 2 y 80 caracteres', met: nombreLength >= 2 && nombreLength <= 80 },
+      ],
+    },
+    {
+      name: 'email',
+      label: 'Correo electrónico',
+      type: 'email',
+      autoComplete: 'email',
+      requirements: [
+        { label: 'Formato válido, por ejemplo nombre@dominio.com', met: isValidEmail(values.email) },
+      ],
+    },
+    {
+      name: 'password',
+      label: 'Contraseña',
+      type: 'password',
+      autoComplete: 'new-password',
+      requirements: getPasswordRequirements(values.password),
+    },
+    {
+      name: 'confirmPassword',
+      label: 'Confirmar contraseña',
+      type: 'password',
+      autoComplete: 'new-password',
+      requirements: [
+        {
+          label: 'Debe coincidir con la contraseña',
+          met: Boolean(values.confirmPassword) && values.confirmPassword === values.password,
+        },
+      ],
+    },
   ];
 
   return (
     <section className="registration" id="registro" aria-labelledby="registration-title">
-      <h2 id="registration-title">Crear una cuenta</h2>
+      <div className="registration-heading">
+        <img className="brand-logo brand-logo-registration" src={brandLogo} alt="" />
+        <div>
+          <p className="section-eyebrow">DAZA GAMESTORE // CLIENTES</p>
+          <h2 id="registration-title">Crear cuenta</h2>
+        </div>
+      </div>
       <p className="registration-intro">
-        Completa tus datos. La contraseña se protegerá antes de guardarse.
+        Crea tu cuenta para iniciar sesión. Tu contraseña se protegerá antes de guardarse.
       </p>
       <form className="registration-form" onSubmit={handleSubmit} noValidate>
         {fields.map((field) => {
           const error = touched[field.name] ? errors[field.name] : null;
           const errorId = `${field.name}-error`;
+          const requirementsId = `${field.name}-requirements`;
+          const showMissingRequirements = Boolean(touched[field.name]);
 
           return (
-            <label className="form-field" key={field.name} htmlFor={field.name}>
-              {field.label}
+            <div className="form-field" key={field.name}>
+              <label htmlFor={field.name}>{field.label}</label>
               <input
                 id={field.name}
                 name={field.name}
@@ -130,19 +192,32 @@ export default function RegistrationForm() {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 aria-invalid={Boolean(error)}
-                aria-describedby={error ? errorId : undefined}
+                aria-describedby={`${requirementsId}${error ? ` ${errorId}` : ''}`}
                 required
               />
+              <ul className="field-requirements" id={requirementsId}>
+                {field.requirements.map((requirement) => (
+                  <li
+                    className={`field-requirement${requirement.met ? ' is-met' : showMissingRequirements ? ' is-missing' : ''}`}
+                    key={requirement.label}
+                  >
+                    <span className="requirement-indicator" aria-hidden="true">
+                      {requirement.met ? '✓' : showMissingRequirements ? '!' : '·'}
+                    </span>
+                    {requirement.label}
+                  </li>
+                ))}
+              </ul>
               {error && <span className="field-error" id={errorId}>{error}</span>}
-            </label>
+            </div>
           );
         })}
         <button className="registration-submit" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Creando cuenta…' : 'Registrarme'}
+          {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>
         {message && (
           <p className={`form-message ${message.type}`} role="status">
-            {message.text}
+            {message.text}{message.type === 'success' && <> <a href="#login">Iniciar sesión</a></>}
           </p>
         )}
       </form>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#160e25"/><stop offset=".55" stop-color="#4c1d4e"/><stop offset="1" stop-color="#bd4c68"/></linearGradient>
+    <radialGradient id="sun"><stop stop-color="#ffcc9a"/><stop offset=".5" stop-color="#fa7b85"/><stop offset="1" stop-color="#fa7b85" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lava" x2="0" y2="1"><stop stop-color="#ffb05f"/><stop offset=".35" stop-color="#eb4d76"/><stop offset="1" stop-color="#53204f"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="830" cy="305" r="250" fill="url(#sun)"/>
+  <circle cx="830" cy="305" r="78" fill="#ffd29b"/>
+  <path d="M0 580 200 390 370 520 580 290 770 525 940 330 1110 530 1310 290 1480 480 1600 350V900H0Z" fill="#321b42"/>
+  <path d="m430 510 150-220 190 235-125-82-77 102Zm500 0 180-220 200 238-140-90-80 100Z" fill="#54234d"/>
+  <path d="M0 650 260 520l180 150 230-115 160 125 210-180 190 180 190-145 180 90V900H0Z" fill="#24172f"/>
+  <path d="M585 900q100-190 230-280t120-160q40 110-45 203t-80 237Z" fill="url(#lava)"/>
+  <path d="M720 900q45-130 150-220t75-160" fill="none" stroke="#ffbf70" stroke-width="7" opacity=".85"/>
+  <g fill="#ffb578"><circle cx="210" cy="200" r="3"/><circle cx="390" cy="145" r="2"/><circle cx="1260" cy="175" r="3"/><circle cx="1450" cy="260" r="2"/></g>
+</svg>

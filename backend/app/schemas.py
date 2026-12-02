@@ -1,6 +1,42 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
+def _validate_password_requirements(value: str | None) -> str:
+    if value is None:
+        raise ValueError("La contraseña no puede ser nula.")
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("La contraseña no puede superar 72 bytes.")
+    if not any("A" <= character <= "Z" for character in value):
+        raise ValueError("La contraseña debe incluir una letra mayúscula (A-Z).")
+    if not any("a" <= character <= "z" for character in value):
+        raise ValueError("La contraseña debe incluir una letra minúscula (a-z).")
+    if not any("0" <= character <= "9" for character in value):
+        raise ValueError("La contraseña debe incluir un número (0-9).")
+    return value
+
+
+class AdminLogin(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class UsuarioLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=72)
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def limitar_password_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("La contraseña no puede superar 72 bytes.")
+        return value
+
+
 class UsuarioCreate(BaseModel):
     nombre: str = Field(min_length=2, max_length=80)
     email: EmailStr
@@ -22,9 +58,7 @@ class UsuarioCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def limitar_password_bcrypt(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("La contraseña no puede superar 72 bytes.")
-        return value
+        return _validate_password_requirements(value)
 
 
 class UsuarioUpdate(BaseModel):
@@ -52,11 +86,7 @@ class UsuarioUpdate(BaseModel):
     @field_validator("password")
     @classmethod
     def limitar_password_bcrypt(cls, value: str | None) -> str:
-        if value is None:
-            raise ValueError("La contraseña no puede ser nula.")
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("La contraseña no puede superar 72 bytes.")
-        return value
+        return _validate_password_requirements(value)
 
     @model_validator(mode="after")
     def requiere_algun_campo(self):

@@ -3,10 +3,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..auth import hash_password
+from ..auth import hash_password, verify_password
 from ..database import get_db
 from ..models import Usuario
-from ..schemas import UsuarioCreate, UsuarioResponse, UsuarioUpdate
+from ..schemas import UsuarioCreate, UsuarioLogin, UsuarioResponse, UsuarioUpdate
+from ..security import ACCESS_TOKEN_MINUTES, create_user_token, get_current_admin
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 
@@ -50,17 +51,47 @@ def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
     return _guardar_usuario(db, usuario)
 
 
-@router.get("", response_model=list[UsuarioResponse])
+@router.post("/login")
+def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
+    usuario = db.scalar(select(Usuario).where(Usuario.email == datos.email))
+    if usuario is None or not verify_password(datos.password, usuario.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Correo electrónico o contraseña incorrectos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return {
+        "access_token": create_user_token(usuario.id),
+        "token_type": "bearer",
+        "expires_in": ACCESS_TOKEN_MINUTES * 60,
+        "user": UsuarioResponse.model_validate(usuario),
+    }
+
+
+@router.get(
+    "",
+    response_model=list[UsuarioResponse],
+    dependencies=[Depends(get_current_admin)],
+)
 def listar_usuarios(db: Session = Depends(get_db)):
     return db.scalars(select(Usuario).order_by(Usuario.id)).all()
 
 
-@router.get("/{usuario_id}", response_model=UsuarioResponse)
+@router.get(
+    "/{usuario_id}",
+    response_model=UsuarioResponse,
+    dependencies=[Depends(get_current_admin)],
+)
 def ver_usuario(usuario_id: int, db: Session = Depends(get_db)):
     return _obtener_usuario(db, usuario_id)
 
 
-@router.put("/{usuario_id}", response_model=UsuarioResponse)
+@router.put(
+    "/{usuario_id}",
+    response_model=UsuarioResponse,
+    dependencies=[Depends(get_current_admin)],
+)
 def reemplazar_usuario(
     usuario_id: int,
     datos: UsuarioCreate,
@@ -73,7 +104,11 @@ def reemplazar_usuario(
     return _guardar_usuario(db, usuario)
 
 
-@router.patch("/{usuario_id}", response_model=UsuarioResponse)
+@router.patch(
+    "/{usuario_id}",
+    response_model=UsuarioResponse,
+    dependencies=[Depends(get_current_admin)],
+)
 def editar_usuario(
     usuario_id: int,
     datos: UsuarioUpdate,
@@ -92,7 +127,11 @@ def editar_usuario(
     return _guardar_usuario(db, usuario)
 
 
-@router.delete("/{usuario_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{usuario_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_admin)],
+)
 def eliminar_usuario(usuario_id: int, db: Session = Depends(get_db)):
     usuario = _obtener_usuario(db, usuario_id)
     db.delete(usuario)

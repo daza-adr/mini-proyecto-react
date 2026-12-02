@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#10142b"/><stop offset=".52" stop-color="#533866"/><stop offset="1" stop-color="#f29a70"/></linearGradient>
+    <radialGradient id="gate"><stop stop-color="#f9f0c5"/><stop offset=".3" stop-color="#f5a982"/><stop offset="1" stop-color="#ad60c0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="road" x2="0" y2="1"><stop stop-color="#a260a0"/><stop offset="1" stop-color="#17152a"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="790" cy="345" r="260" fill="url(#gate)"/>
+  <ellipse cx="790" cy="365" rx="130" ry="170" fill="none" stroke="#ffd6a3" stroke-width="6" opacity=".8"/>
+  <ellipse cx="790" cy="365" rx="160" ry="205" fill="none" stroke="#d88be3" stroke-width="2" opacity=".65"/>
+  <path d="M0 570 175 360 330 520 500 330 680 530 840 355 1020 530 1180 315 1360 530 1500 360 1600 460V900H0Z" fill="#302343"/>
+  <path d="M0 690 210 520 430 640 620 505 800 640 1010 500 1220 650 1400 500 1600 640V900H0Z" fill="#211b34"/>
+  <path d="M680 900 745 610h90l95 290Z" fill="url(#road)"/>
+  <path d="M790 900 790 635" stroke="#f8c995" stroke-width="5" stroke-dasharray="28 24"/>
+  <path d="M0 740 390 640M1600 735 1190 625" stroke="#bd82da" stroke-width="3" opacity=".6"/>
+  <g fill="#f3d9ff"><circle cx="260" cy="190" r="2"/><circle cx="480" cy="110" r="3"/><circle cx="1150" cy="155" r="2"/><circle cx="1410" cy="225" r="3"/></g>
+</svg>

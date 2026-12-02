@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0b1c28"/><stop offset=".58" stop-color="#17504e"/><stop offset="1" stop-color="#101c2c"/></linearGradient>
+    <radialGradient id="moon"><stop stop-color="#ddffaf"/><stop offset=".4" stop-color="#8ee69d"/><stop offset="1" stop-color="#8ee69d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#3d9f76"/><stop offset="1" stop-color="#143a3d"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1220" cy="250" r="230" fill="url(#moon)" opacity=".7"/>
+  <circle cx="1220" cy="250" r="70" fill="#d8ffab" opacity=".78"/>
+  <g fill="#d6ffcf" opacity=".75"><circle cx="210" cy="160" r="3"/><circle cx="420" cy="240" r="2"/><circle cx="710" cy="125" r="3"/><circle cx="1450" cy="140" r="2"/></g>
+  <path d="M0 570 140 360 270 545 410 290 560 550 720 350 870 565 1030 315 1190 545 1360 300 1500 530 1600 390V900H0Z" fill="#174246"/>
+  <path d="M0 650q190-160 370-30t340-25 340 55 320-95 230 25v320H0Z" fill="#1d5b4b"/>
+  <path d="M0 735q240-110 450 15t425-5 390-55 335 40v170H0Z" fill="url(#hill)"/>
+  <path d="M620 900q125-145 280-170t210-110" fill="none" stroke="#a5f58f" stroke-width="20" opacity=".55"/>
+  <path d="M620 900q125-145 280-170t210-110" fill="none" stroke="#dbffac" stroke-width="3" stroke-dasharray="20 18"/>
+  <g fill="#76d690"><path d="m255 610 40-135 42 135Z"/><path d="m1270 650 34-118 38 118Z"/><path d="m1430 600 30-105 34 105Z"/></g>
+</svg>
