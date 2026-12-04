@@ -5,6 +5,8 @@ import RegistrationForm from './components/RegistrationForm.jsx';
 import AdminLogin from './components/AdminLogin.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import UserLogin from './components/UserLogin.jsx';
+import QuienesSomos from './components/QuienesSomos.jsx';
+import PasswordRecovery from './components/PasswordRecovery.jsx';
 import { WHATSAPP_LINK } from './constants/store.js';
 import { useEffect, useState } from 'react';
 
@@ -15,10 +17,17 @@ const userSessionStorageKey = 'userSession';
 export default function App() {
   const [adminToken, setAdminToken] = useState(() => {
     const storedAdminToken = sessionStorage.getItem(adminTokenStorageKey);
-    if (storedAdminToken && sessionStorage.getItem(userSessionStorageKey)) {
+    if (
+      storedAdminToken
+      && (
+        sessionStorage.getItem(userSessionStorageKey)
+        || localStorage.getItem(userSessionStorageKey)
+      )
+    ) {
       sessionStorage.removeItem(adminTokenStorageKey);
       sessionStorage.removeItem(adminUsernameStorageKey);
       sessionStorage.removeItem(userSessionStorageKey);
+      localStorage.removeItem(userSessionStorageKey);
       return null;
     }
     if (!storedAdminToken) sessionStorage.removeItem(adminUsernameStorageKey);
@@ -32,7 +41,8 @@ export default function App() {
   const [userSession, setUserSession] = useState(() => {
     if (sessionStorage.getItem(adminTokenStorageKey)) return null;
 
-    const storedSession = sessionStorage.getItem(userSessionStorageKey);
+    const storedSession = sessionStorage.getItem(userSessionStorageKey)
+      || localStorage.getItem(userSessionStorageKey);
     if (!storedSession) return null;
 
     try {
@@ -41,13 +51,23 @@ export default function App() {
         typeof session?.access_token !== 'string'
         || typeof session?.user?.nombre !== 'string'
         || typeof session?.user?.email !== 'string'
+        || (
+          'expires_at' in session
+          && (
+            typeof session.expires_at !== 'number'
+            || !Number.isFinite(session.expires_at)
+            || session.expires_at <= Date.now()
+          )
+        )
       ) {
         sessionStorage.removeItem(userSessionStorageKey);
+        localStorage.removeItem(userSessionStorageKey);
         return null;
       }
       return session;
     } catch {
       sessionStorage.removeItem(userSessionStorageKey);
+      localStorage.removeItem(userSessionStorageKey);
       return null;
     }
   });
@@ -58,6 +78,29 @@ export default function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  useEffect(() => {
+    if (section === '#quienes-somos') window.scrollTo(0, 0);
+  }, [section]);
+
+  useEffect(() => {
+    const expiresAt = userSession?.expires_at;
+    if (!Number.isFinite(expiresAt)) return undefined;
+
+    const expireSession = () => {
+      sessionStorage.removeItem(userSessionStorageKey);
+      localStorage.removeItem(userSessionStorageKey);
+      setUserSession(null);
+    };
+    const remainingTime = expiresAt - Date.now();
+    if (remainingTime <= 0) {
+      expireSession();
+      return undefined;
+    }
+
+    const timeoutId = window.setTimeout(expireSession, remainingTime);
+    return () => window.clearTimeout(timeoutId);
+  }, [userSession?.expires_at]);
 
   function handleAdminLogin(accessToken, username) {
     if (userSession) return;
@@ -76,15 +119,19 @@ export default function App() {
     window.location.hash = '#inicio';
   }
 
-  function handleUserLogin(session) {
+  function handleUserLogin(session, rememberSession) {
     if (adminToken) return;
-    sessionStorage.setItem(userSessionStorageKey, JSON.stringify(session));
+    const storage = rememberSession ? localStorage : sessionStorage;
+    const otherStorage = rememberSession ? sessionStorage : localStorage;
+    storage.setItem(userSessionStorageKey, JSON.stringify(session));
+    otherStorage.removeItem(userSessionStorageKey);
     setUserSession(session);
     window.location.hash = '#inicio';
   }
 
   function handleUserLogout() {
     sessionStorage.removeItem(userSessionStorageKey);
+    localStorage.removeItem(userSessionStorageKey);
     setUserSession(null);
     window.location.hash = '#inicio';
   }
@@ -94,7 +141,7 @@ export default function App() {
     : userSession
       ? {
         role: 'Usuario',
-        name: userSession.user.nombre,
+        name: [userSession.user.nombre, userSession.user.apellido].filter(Boolean).join(' '),
         detail: userSession.user.email,
       }
       : null;
@@ -108,6 +155,8 @@ export default function App() {
       <main id="contenido">
         {section === '#registro' ? (
           <RegistrationForm />
+        ) : section === '#recuperar-contrasena' ? (
+          <PasswordRecovery />
         ) : (section === '#login' || section === '#admin-login') ? (
           <UserLogin
             userSession={userSession}
@@ -122,6 +171,8 @@ export default function App() {
               userSessionActive={Boolean(userSession)}
               onLogin={handleAdminLogin}
             />
+        ) : section === '#quienes-somos' ? (
+          <QuienesSomos />
         ) : (
           <Videojuegos />
         )}

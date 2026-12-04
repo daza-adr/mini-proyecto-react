@@ -40,6 +40,11 @@ def crear_usuario_administrador(
 ):
     usuario = Usuario(
         nombre=datos.nombre,
+        apellido=datos.apellido,
+        tipo_documento=datos.tipo_documento,
+        numero_documento=datos.numero_documento,
+        direccion=datos.direccion,
+        telefono=datos.telefono,
         email=datos.email,
         password_hash=hash_password(datos.password),
     )

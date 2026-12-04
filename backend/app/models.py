@@ -7,7 +7,12 @@ class Usuario(Base):
     __tablename__ = "usuarios"
 
     id = Column(Integer, primary_key=True, index=True)
-    nombre = Column(String(80), nullable=False)
+    nombre = Column(String(30), nullable=False)
+    apellido = Column(String(30), nullable=True)
+    tipo_documento = Column(String(2), nullable=True)
+    numero_documento = Column(String(30), nullable=True)
+    direccion = Column(String(200), nullable=True)
+    telefono = Column(String(20), nullable=True)
     email = Column(String(254), unique=True, index=True, nullable=False)
     password_hash = Column(String(60), nullable=False)
 

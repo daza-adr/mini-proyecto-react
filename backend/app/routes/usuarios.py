@@ -44,6 +44,11 @@ def _guardar_usuario(db: Session, usuario: Usuario) -> Usuario:
 def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
     usuario = Usuario(
         nombre=datos.nombre,
+        apellido=datos.apellido,
+        tipo_documento=datos.tipo_documento,
+        numero_documento=datos.numero_documento,
+        direccion=datos.direccion,
+        telefono=datos.telefono,
         email=datos.email,
         password_hash=hash_password(datos.password),
     )
@@ -99,6 +104,11 @@ def reemplazar_usuario(
 ):
     usuario = _obtener_usuario(db, usuario_id)
     usuario.nombre = datos.nombre
+    usuario.apellido = datos.apellido
+    usuario.tipo_documento = datos.tipo_documento
+    usuario.numero_documento = datos.numero_documento
+    usuario.direccion = datos.direccion
+    usuario.telefono = datos.telefono
     usuario.email = datos.email
     usuario.password_hash = hash_password(datos.password)
     return _guardar_usuario(db, usuario)
@@ -119,6 +129,16 @@ def editar_usuario(
 
     if "nombre" in cambios:
         usuario.nombre = cambios["nombre"]
+    if "apellido" in cambios:
+        usuario.apellido = cambios["apellido"]
+    if "tipo_documento" in cambios:
+        usuario.tipo_documento = cambios["tipo_documento"]
+    if "numero_documento" in cambios:
+        usuario.numero_documento = cambios["numero_documento"]
+    if "direccion" in cambios:
+        usuario.direccion = cambios["direccion"]
+    if "telefono" in cambios:
+        usuario.telefono = cambios["telefono"]
     if "email" in cambios:
         usuario.email = cambios["email"]
     if "password" in cambios:

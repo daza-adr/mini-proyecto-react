@@ -20,6 +20,7 @@ export default function UserLogin({
   onLogout,
 }) {
   const [credentials, setCredentials] = useState({ email: '', password: '' });
+  const [rememberSession, setRememberSession] = useState(false);
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -35,7 +36,14 @@ export default function UserLogin({
         body: JSON.stringify(credentials),
       });
       const result = await readResponse(response);
-      onLogin({ access_token: result.access_token, user: result.user });
+      if (typeof result.expires_in !== 'number' || result.expires_in <= 0) {
+        throw new Error('La respuesta del servidor no incluye una duración de sesión válida.');
+      }
+      onLogin({
+        access_token: result.access_token,
+        user: result.user,
+        expires_at: Date.now() + result.expires_in * 1000,
+      }, rememberSession);
     } catch (error) {
       setMessage({ type: 'error', text: error.message });
     } finally {
@@ -61,7 +69,7 @@ export default function UserLogin({
         ) : userSession ? (
           <>
             <p className="form-message success">
-              Sesión iniciada como {userSession.user.nombre} ({userSession.user.email}).
+              Sesión iniciada como {[userSession.user.nombre, userSession.user.apellido].filter(Boolean).join(' ')} ({userSession.user.email}).
             </p>
             <button className="admin-secondary-button" type="button" onClick={onLogout}>
               Cerrar sesión
@@ -98,20 +106,25 @@ export default function UserLogin({
                   required
                 />
               </label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-[var(--text-muted)]">
+                <input
+                  className="size-4 accent-[var(--accent-hover)]"
+                  type="checkbox"
+                  checked={rememberSession}
+                  onChange={(event) => setRememberSession(event.target.checked)}
+                />
+                Mantener mi sesión iniciada en este navegador
+              </label>
               <button className="registration-submit" type="submit" disabled={isLoading}>
                 {isLoading ? 'Conectando…' : 'Iniciar sesión'}
               </button>
             </form>
-            <button
-              className="mt-3 min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 text-sm font-bold text-[var(--accent-text)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
-              type="button"
-              onClick={() => setMessage({
-                type: 'success',
-                text: 'Recuperación de contraseña: pronto recibirás aquí las instrucciones.',
-              })}
+            <a
+              className="mt-3 flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 text-sm font-bold text-[var(--accent-text)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
+              href="#recuperar-contrasena"
             >
               ¿Olvidaste tu contraseña?
-            </button>
+            </a>
             <p className="login-register-link">
               ¿Aún no tienes cuenta? <a href="#registro">Regístrate</a>
             </p>

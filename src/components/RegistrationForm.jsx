@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
+import { documentTypes } from '../constants/documents.js';
 
 const initialValues = {
   nombre: '',
+  apellido: '',
+  tipo_documento: '',
+  numero_documento: '',
+  direccion: '',
+  telefono: '',
   email: '',
   password: '',
   confirmPassword: '',
@@ -28,9 +34,30 @@ function isValidEmail(email) {
 function validate(values) {
   const errors = {};
   const nombreLength = Array.from(values.nombre.trim()).length;
+  const apellidoLength = Array.from(values.apellido.trim()).length;
 
-  if (nombreLength < 2 || nombreLength > 80) {
-    errors.nombre = 'Escribe un nombre de entre 2 y 80 caracteres.';
+  if (nombreLength < 2 || nombreLength > 30) {
+    errors.nombre = 'Escribe un nombre de entre 2 y 30 caracteres.';
+  }
+
+  if (apellidoLength < 2 || apellidoLength > 30) {
+    errors.apellido = 'Escribe un apellido de entre 2 y 30 caracteres.';
+  }
+
+  if (!values.tipo_documento) {
+    errors.tipo_documento = 'Selecciona un tipo de documento.';
+  }
+
+  if (values.numero_documento.trim().length < 4 || values.numero_documento.trim().length > 30) {
+    errors.numero_documento = 'Escribe un número de documento de entre 4 y 30 caracteres.';
+  }
+
+  if (values.direccion.trim().length < 3 || values.direccion.trim().length > 200) {
+    errors.direccion = 'Escribe una dirección de entre 3 y 200 caracteres.';
+  }
+
+  if (values.telefono.trim().length < 7 || values.telefono.trim().length > 20) {
+    errors.telefono = 'Escribe un teléfono de entre 7 y 20 caracteres.';
   }
 
   if (!isValidEmail(values.email)) {
@@ -71,6 +98,11 @@ export default function RegistrationForm() {
     event.preventDefault();
     setTouched({
       nombre: true,
+      apellido: true,
+      tipo_documento: true,
+      numero_documento: true,
+      direccion: true,
+      telefono: true,
       email: true,
       password: true,
       confirmPassword: true,
@@ -90,6 +122,11 @@ export default function RegistrationForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nombre: values.nombre.trim(),
+          apellido: values.apellido.trim(),
+          tipo_documento: values.tipo_documento,
+          numero_documento: values.numero_documento.trim(),
+          direccion: values.direccion.trim(),
+          telefono: values.telefono.trim(),
           email: values.email.trim(),
           password: values.password,
         }),
@@ -128,7 +165,70 @@ export default function RegistrationForm() {
       type: 'text',
       autoComplete: 'name',
       requirements: [
-        { label: 'Entre 2 y 80 caracteres', met: nombreLength >= 2 && nombreLength <= 80 },
+        { label: 'Entre 2 y 30 caracteres', met: nombreLength >= 2 && nombreLength <= 30 },
+      ],
+    },
+    {
+      name: 'apellido',
+      label: 'Apellido',
+      type: 'text',
+      autoComplete: 'family-name',
+      maxLength: 30,
+      requirements: [
+        {
+          label: 'Entre 2 y 30 caracteres',
+          met: Array.from(values.apellido.trim()).length >= 2
+            && Array.from(values.apellido.trim()).length <= 30,
+        },
+      ],
+    },
+    {
+      name: 'tipo_documento',
+      label: 'Tipo de documento',
+      type: 'select',
+      options: documentTypes,
+      requirements: [
+        { label: 'Selecciona el tipo de documento', met: Boolean(values.tipo_documento) },
+      ],
+    },
+    {
+      name: 'numero_documento',
+      label: 'Número de documento',
+      type: 'text',
+      autoComplete: 'off',
+      maxLength: 30,
+      requirements: [
+        {
+          label: 'Entre 4 y 30 caracteres',
+          met: values.numero_documento.trim().length >= 4
+            && values.numero_documento.trim().length <= 30,
+        },
+      ],
+    },
+    {
+      name: 'direccion',
+      label: 'Dirección',
+      type: 'text',
+      autoComplete: 'street-address',
+      maxLength: 200,
+      requirements: [
+        {
+          label: 'Entre 3 y 200 caracteres',
+          met: values.direccion.trim().length >= 3 && values.direccion.trim().length <= 200,
+        },
+      ],
+    },
+    {
+      name: 'telefono',
+      label: 'Teléfono',
+      type: 'tel',
+      autoComplete: 'tel',
+      maxLength: 20,
+      requirements: [
+        {
+          label: 'Entre 7 y 20 caracteres',
+          met: values.telefono.trim().length >= 7 && values.telefono.trim().length <= 20,
+        },
       ],
     },
     {
@@ -183,18 +283,37 @@ export default function RegistrationForm() {
           return (
             <div className="form-field" key={field.name}>
               <label htmlFor={field.name}>{field.label}</label>
-              <input
-                id={field.name}
-                name={field.name}
-                type={field.type}
-                autoComplete={field.autoComplete}
-                value={values[field.name]}
-                onChange={handleChange}
-                onBlur={handleBlur}
-                aria-invalid={Boolean(error)}
-                aria-describedby={`${requirementsId}${error ? ` ${errorId}` : ''}`}
-                required
-              />
+              {field.type === 'select' ? (
+                <select
+                  id={field.name}
+                  name={field.name}
+                  value={values[field.name]}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={`${requirementsId}${error ? ` ${errorId}` : ''}`}
+                  required
+                >
+                  <option value="">Selecciona un tipo</option>
+                  {field.options.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={field.name}
+                  name={field.name}
+                  type={field.type}
+                  autoComplete={field.autoComplete}
+                  maxLength={field.maxLength}
+                  value={values[field.name]}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={`${requirementsId}${error ? ` ${errorId}` : ''}`}
+                  required
+                />
+              )}
               <ul className="field-requirements" id={requirementsId}>
                 {field.requirements.map((requirement) => (
                   <li

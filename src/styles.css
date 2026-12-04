@@ -925,7 +925,8 @@ main {
   @apply [font-weight:600];
 }
 
-.admin-edit-form input {
+.admin-edit-form input,
+.admin-edit-form select {
   @apply [min-width:0];
   @apply [padding:9px_10px];
   @apply [border:1px_solid_var(--border)];
@@ -1036,7 +1037,8 @@ main {
   @apply [color:var(--danger)];
 }
 
-.form-field input {
+.form-field input,
+.form-field select {
   @apply [width:100%];
   @apply [padding:11px_12px];
   @apply [border:1px_solid_var(--border)];
@@ -1047,16 +1049,19 @@ main {
   @apply [font-weight:400];
 }
 
-.form-field input:focus {
+.form-field input:focus,
+.form-field select:focus {
   @apply [border-color:var(--accent-hover)];
   @apply [outline:2px_solid_var(--accent-focus)];
 }
 
-.form-field input[aria-invalid="true"] {
+.form-field input[aria-invalid="true"],
+.form-field select[aria-invalid="true"] {
   @apply [border-color:var(--danger)];
 }
 
-.form-field input[aria-invalid="true"] + .field-requirements {
+.form-field input[aria-invalid="true"] + .field-requirements,
+.form-field select[aria-invalid="true"] + .field-requirements {
   @apply [border-color:var(--danger-border)];
   @apply [background:rgb(103_50_63_/_15%)];
 }

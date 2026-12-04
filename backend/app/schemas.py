@@ -1,6 +1,9 @@
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+TipoDocumento = Literal["CC", "TI", "CE", "PA"]
 
 
 def _validate_password_requirements(value: str | None) -> str:
@@ -40,16 +43,29 @@ class UsuarioLogin(BaseModel):
 
 
 class UsuarioCreate(BaseModel):
-    nombre: str = Field(min_length=2, max_length=80)
+    nombre: str = Field(min_length=2, max_length=30)
+    apellido: str = Field(min_length=2, max_length=30)
+    tipo_documento: TipoDocumento
+    numero_documento: str = Field(min_length=4, max_length=30)
+    direccion: str = Field(min_length=3, max_length=200)
+    telefono: str = Field(min_length=7, max_length=20)
     email: EmailStr
     password: str = Field(min_length=8)
 
-    @field_validator("nombre")
+    @field_validator("nombre", "apellido")
     @classmethod
     def nombre_no_vacio(cls, value: str) -> str:
         value = value.strip()
         if len(value) < 2:
             raise ValueError("El nombre debe tener al menos 2 caracteres.")
+        return value
+
+    @field_validator("numero_documento", "direccion", "telefono")
+    @classmethod
+    def texto_requerido_no_vacio(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Este campo no puede estar vacío.")
         return value
 
     @field_validator("email")
@@ -64,18 +80,40 @@ class UsuarioCreate(BaseModel):
 
 
 class UsuarioUpdate(BaseModel):
-    nombre: str | None = Field(default=None, min_length=2, max_length=80)
+    nombre: str | None = Field(default=None, min_length=2, max_length=30)
+    apellido: str | None = Field(default=None, min_length=2, max_length=30)
+    tipo_documento: TipoDocumento | None = None
+    numero_documento: str | None = Field(default=None, min_length=4, max_length=30)
+    direccion: str | None = Field(default=None, min_length=3, max_length=200)
+    telefono: str | None = Field(default=None, min_length=7, max_length=20)
     email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8)
 
-    @field_validator("nombre")
+    @field_validator("nombre", "apellido")
     @classmethod
     def nombre_no_vacio(cls, value: str | None) -> str:
         if value is None:
-            raise ValueError("El nombre no puede ser nulo.")
+            raise ValueError("El nombre y apellido no pueden ser nulos.")
         value = value.strip()
         if len(value) < 2:
-            raise ValueError("El nombre debe tener al menos 2 caracteres.")
+            raise ValueError("El nombre y apellido deben tener al menos 2 caracteres.")
+        return value
+
+    @field_validator("numero_documento", "direccion", "telefono")
+    @classmethod
+    def texto_requerido_no_nulo(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("Este campo no puede ser nulo.")
+        value = value.strip()
+        if not value:
+            raise ValueError("Este campo no puede estar vacío.")
+        return value
+
+    @field_validator("tipo_documento")
+    @classmethod
+    def tipo_documento_no_nulo(cls, value: TipoDocumento | None) -> TipoDocumento:
+        if value is None:
+            raise ValueError("El tipo de documento no puede ser nulo.")
         return value
 
     @field_validator("email")
@@ -102,6 +140,11 @@ class UsuarioResponse(BaseModel):
 
     id: int
     nombre: str
+    apellido: str | None
+    tipo_documento: str | None
+    numero_documento: str | None
+    direccion: str | None
+    telefono: str | None
     email: EmailStr
 
 

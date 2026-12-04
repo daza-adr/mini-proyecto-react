@@ -4,11 +4,42 @@ from pydantic import ValidationError
 
 from app.schemas import UsuarioCreate, UsuarioUpdate
 
+PROFILE_FIELDS = {
+    "apellido": "Lovelace",
+    "tipo_documento": "CC",
+    "numero_documento": "12345678",
+    "direccion": "Calle 1 # 2-3",
+    "telefono": "+57 300 1234567",
+}
+
 
 class UserPasswordValidationTests(unittest.TestCase):
+    def test_user_names_allow_between_two_and_thirty_characters(self):
+        name_at_limit = "A" * 30
+        usuario = UsuarioCreate(
+            nombre=name_at_limit,
+            **PROFILE_FIELDS,
+            email="ada@example.com",
+            password="ClaveSegura1",
+        )
+        self.assertEqual(usuario.nombre, name_at_limit)
+
+        for invalid_name in ("A", f"{name_at_limit}A"):
+            with self.subTest(nombre_length=len(invalid_name)):
+                with self.assertRaises(ValidationError):
+                    UsuarioCreate(
+                        nombre=invalid_name,
+                        **PROFILE_FIELDS,
+                        email="ada@example.com",
+                        password="ClaveSegura1",
+                    )
+                with self.assertRaises(ValidationError):
+                    UsuarioUpdate(nombre=invalid_name)
+
     def test_registration_accepts_password_meeting_requirements(self):
         usuario = UsuarioCreate(
             nombre="Ada Lovelace",
+            **PROFILE_FIELDS,
             email="ada@example.com",
             password="ClaveSegura1",
         )
@@ -21,6 +52,7 @@ class UserPasswordValidationTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     UsuarioCreate(
                         nombre="Ada Lovelace",
+                        **PROFILE_FIELDS,
                         email="ada@example.com",
                         password=password,
                     )
@@ -38,6 +70,7 @@ class UserPasswordValidationTests(unittest.TestCase):
 
         usuario = UsuarioCreate(
             nombre="Ada Lovelace",
+            **PROFILE_FIELDS,
             email="ada@example.com",
             password=password_at_limit,
         )
@@ -46,9 +79,51 @@ class UserPasswordValidationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             UsuarioCreate(
                 nombre="Ada Lovelace",
+                **PROFILE_FIELDS,
                 email="ada@example.com",
                 password=password_over_limit,
             )
+
+    def test_registration_requires_complete_profile_and_valid_document_type(self):
+        with self.assertRaises(ValidationError):
+            UsuarioCreate(
+                nombre="Ada",
+                email="ada@example.com",
+                password="ClaveSegura1",
+            )
+
+        with self.assertRaises(ValidationError):
+            UsuarioCreate(
+                nombre="Ada",
+                **{**PROFILE_FIELDS, "tipo_documento": "OTRO"},
+                email="ada@example.com",
+                password="ClaveSegura1",
+            )
+
+        usuario = UsuarioCreate(
+            nombre=" Ada ",
+            **{**PROFILE_FIELDS, "apellido": " Lovelace ", "telefono": " +57 300 1234567 "},
+            email="ada@example.com",
+            password="ClaveSegura1",
+        )
+        self.assertEqual(usuario.nombre, "Ada")
+        self.assertEqual(usuario.apellido, "Lovelace")
+        self.assertEqual(usuario.telefono, "+57 300 1234567")
+
+    def test_partial_profile_updates_accept_valid_profile_fields(self):
+        usuario = UsuarioUpdate(
+            apellido=" Lovelace ",
+            tipo_documento="CC",
+            numero_documento="12345678",
+            direccion="Calle 1 # 2-3",
+            telefono="+57 300 1234567",
+        )
+
+        self.assertEqual(usuario.apellido, "Lovelace")
+        self.assertEqual(usuario.tipo_documento, "CC")
+
+        with self.assertRaises(ValidationError):
+            UsuarioUpdate(tipo_documento="INVALIDO")
 
 
 if __name__ == "__main__":

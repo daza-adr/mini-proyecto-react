@@ -2,6 +2,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from . import models
 from .database import Base, SessionLocal, engine
@@ -37,6 +38,15 @@ app.include_router(videojuegos_router)
 @app.on_event("startup")
 def crear_tablas():
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE usuarios "
+            "ADD COLUMN IF NOT EXISTS apellido VARCHAR(30), "
+            "ADD COLUMN IF NOT EXISTS tipo_documento VARCHAR(2), "
+            "ADD COLUMN IF NOT EXISTS numero_documento VARCHAR(30), "
+            "ADD COLUMN IF NOT EXISTS direccion VARCHAR(200), "
+            "ADD COLUMN IF NOT EXISTS telefono VARCHAR(20)"
+        ))
     with SessionLocal() as db:
         seed_videojuegos(db)
 

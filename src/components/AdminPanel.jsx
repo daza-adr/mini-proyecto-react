@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
+import { documentTypeLabels, documentTypes } from '../constants/documents.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
-const emptyUser = { nombre: '', email: '', password: '' };
+const emptyUser = {
+  nombre: '',
+  apellido: '',
+  tipo_documento: '',
+  numero_documento: '',
+  direccion: '',
+  telefono: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+};
 const emptyGame = {
   nombre: '',
   plataforma: 'PS5',
@@ -53,7 +64,63 @@ function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
           onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
           required
           minLength="2"
-          maxLength="80"
+          maxLength="30"
+        />
+      </label>
+      <label>
+        Apellido
+        <input
+          value={value.apellido}
+          onChange={(event) => onChange((current) => ({ ...current, apellido: event.target.value }))}
+          required={!editing}
+          minLength="2"
+          maxLength="30"
+        />
+      </label>
+      <label>
+        Tipo de documento
+        <select
+          value={value.tipo_documento}
+          onChange={(event) => onChange((current) => ({ ...current, tipo_documento: event.target.value }))}
+          required={!editing}
+        >
+          <option value="">Selecciona un tipo</option>
+          {documentTypes.map((documentType) => (
+            <option key={documentType.value} value={documentType.value}>
+              {documentType.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Número de documento
+        <input
+          value={value.numero_documento}
+          onChange={(event) => onChange((current) => ({ ...current, numero_documento: event.target.value }))}
+          required={!editing}
+          minLength="4"
+          maxLength="30"
+        />
+      </label>
+      <label>
+        Dirección
+        <input
+          value={value.direccion}
+          onChange={(event) => onChange((current) => ({ ...current, direccion: event.target.value }))}
+          required={!editing}
+          minLength="3"
+          maxLength="200"
+        />
+      </label>
+      <label>
+        Teléfono
+        <input
+          type="tel"
+          value={value.telefono}
+          onChange={(event) => onChange((current) => ({ ...current, telefono: event.target.value }))}
+          required={!editing}
+          minLength="7"
+          maxLength="20"
         />
       </label>
       <label>
@@ -79,6 +146,17 @@ function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
         <span className="text-xs font-normal text-[var(--text-muted)]">
           Mínimo 8 caracteres, mayúscula, minúscula y número.
         </span>
+      </label>
+      <label>
+        Confirmar contraseña
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={value.confirmPassword}
+          onChange={(event) => onChange((current) => ({ ...current, confirmPassword: event.target.value }))}
+          required={!editing || Boolean(value.password)}
+          minLength="8"
+        />
       </label>
       <div className="admin-actions">
         <button className="admin-secondary-button" type="submit" disabled={isLoading}>
@@ -289,7 +367,17 @@ export default function AdminPanel({ token, onLogout }) {
   }
 
   function startEditUser(user) {
-    setUserForm({ nombre: user.nombre, email: user.email, password: '' });
+    setUserForm({
+      nombre: user.nombre,
+      apellido: user.apellido || '',
+      tipo_documento: user.tipo_documento || '',
+      numero_documento: user.numero_documento || '',
+      direccion: user.direccion || '',
+      telefono: user.telefono || '',
+      email: user.email,
+      password: '',
+      confirmPassword: '',
+    });
     setEditingUserId(user.id);
     setMessage(null);
   }
@@ -320,14 +408,38 @@ export default function AdminPanel({ token, onLogout }) {
 
   async function saveUser(event) {
     event.preventDefault();
-    setIsLoading(true);
     setMessage(null);
     const isEditing = editingUserId !== null;
+
+    if (
+      (!isEditing || userForm.password || userForm.confirmPassword)
+      && userForm.password !== userForm.confirmPassword
+    ) {
+      setMessage({ type: 'error', text: 'Las contraseñas no coinciden.' });
+      return;
+    }
+
+    setIsLoading(true);
 
     try {
       const payload = {
         nombre: userForm.nombre.trim(),
         email: userForm.email.trim(),
+        ...(!isEditing || userForm.apellido.trim()
+          ? { apellido: userForm.apellido.trim() }
+          : {}),
+        ...(!isEditing || userForm.tipo_documento
+          ? { tipo_documento: userForm.tipo_documento }
+          : {}),
+        ...(!isEditing || userForm.numero_documento.trim()
+          ? { numero_documento: userForm.numero_documento.trim() }
+          : {}),
+        ...(!isEditing || userForm.direccion.trim()
+          ? { direccion: userForm.direccion.trim() }
+          : {}),
+        ...(!isEditing || userForm.telefono.trim()
+          ? { telefono: userForm.telefono.trim() }
+          : {}),
         ...(userForm.password ? { password: userForm.password } : {}),
       };
       const result = await adminRequest(
@@ -518,10 +630,15 @@ export default function AdminPanel({ token, onLogout }) {
             <p>No hay cuentas registradas.</p>
           ) : (
             <div className="admin-table-wrap">
-              <table className="admin-table">
+              <table className="admin-table min-w-[1100px]">
                 <thead>
                   <tr>
                     <th scope="col">Nombre</th>
+                    <th scope="col">Apellido</th>
+                    <th scope="col">Tipo de documento</th>
+                    <th scope="col">Número de documento</th>
+                    <th scope="col">Dirección</th>
+                    <th scope="col">Teléfono</th>
                     <th scope="col">Correo electrónico</th>
                     <th scope="col">Acciones</th>
                   </tr>
@@ -530,6 +647,11 @@ export default function AdminPanel({ token, onLogout }) {
                   {users.map((user) => (
                     <tr key={user.id}>
                       <td>{user.nombre}</td>
+                      <td>{user.apellido || '—'}</td>
+                      <td>{documentTypeLabels[user.tipo_documento] || '—'}</td>
+                      <td>{user.numero_documento || '—'}</td>
+                      <td>{user.direccion || '—'}</td>
+                      <td>{user.telefono || '—'}</td>
                       <td>{user.email}</td>
                       <td>
                         <div className="admin-actions">

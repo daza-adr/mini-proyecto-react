@@ -21,6 +21,7 @@ export default function Footer() {
           <h2>Explora</h2>
           <a href="#inicio">Inicio</a>
           <a href="#catalogo">Catálogo PS5</a>
+          <a href="#quienes-somos">Quiénes somos</a>
           <a href="#como-comprar">Cómo comprar</a>
         </nav>
 

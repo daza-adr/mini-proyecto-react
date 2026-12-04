@@ -1,105 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
-import photo06 from '../assets/game-worlds/world-06.svg';
-import photo07 from '../assets/game-worlds/world-07.svg';
-import astroBotImage from '../assets/game-worlds/astro-bot.jpg';
-import demonsSoulsImage from '../assets/game-worlds/demons-souls.jpg';
-import gta6Image from '../assets/game-worlds/gta-vi.jpg';
-import ratchetImage from '../assets/game-worlds/ratchet-rift-apart.png';
-import returnalImage from '../assets/game-worlds/returnal.png';
-import riseOfTheRoninImage from '../assets/game-worlds/rise-of-the-ronin.jpg';
-import stellarBladeImage from '../assets/game-worlds/stellar-blade.jpg';
-import spiderMan2Image from '../assets/game-worlds/spiderman-2.jpg';
 import { createWhatsAppLink } from '../constants/store.js';
-
-const fallbackGames = [
-  {
-    name: 'Astro Bot',
-    genre: 'Plataformas · Aventura',
-    year: 2024,
-    copies: 'Sin cifra pública incluida',
-    description: 'Acompaña a Astro en una aventura de plataformas por mundos llenos de secretos.',
-    image: astroBotImage,
-    referencePrice: 299900,
-    storePrice: 229900,
-  },
-  {
-    name: "Demon's Souls",
-    genre: 'Acción · RPG',
-    year: 2020,
-    copies: 'Sin cifra pública incluida',
-    description: 'Un desafiante remake de acción y rol ambientado en el reino de Boletaria.',
-    image: demonsSoulsImage,
-    referencePrice: 299900,
-    storePrice: 219900,
-  },
-  {
-    name: 'Ratchet & Clank: Rift Apart',
-    genre: 'Acción · Plataformas',
-    year: 2021,
-    copies: 'Más de 1,1 millones',
-    salesAsOf: 'Cifra reportada en 2021',
-    description: 'Ratchet y Clank viajan entre dimensiones en una aventura de acción y plataformas.',
-    image: ratchetImage,
-    referencePrice: 279900,
-    storePrice: 199900,
-  },
-  {
-    name: 'Returnal',
-    genre: 'Acción · Ciencia ficción',
-    year: 2021,
-    copies: 'Sin cifra pública incluida',
-    description: 'Una astronauta queda atrapada en un planeta cambiante y revive un ciclo de supervivencia.',
-    image: returnalImage,
-    referencePrice: 279900,
-    storePrice: 189900,
-  },
-  {
-    name: "Marvel's Spider-Man 2",
-    genre: 'Acción · Aventura',
-    year: 2023,
-    copies: 'Más de 11 millones',
-    salesAsOf: 'Cifra reportada en 2024',
-    description: 'Peter Parker y Miles Morales protegen Nueva York frente a nuevas amenazas.',
-    image: spiderMan2Image,
-    referencePrice: 299900,
-    storePrice: 239900,
-  },
-  {
-    name: 'Stellar Blade',
-    genre: 'Acción · Ciencia ficción',
-    year: 2024,
-    copies: 'Más de 3 millones',
-    salesAsOf: 'Cifra reportada en 2025',
-    description: 'Eve lucha por recuperar la Tierra en una aventura de acción de ciencia ficción.',
-    image: stellarBladeImage,
-    referencePrice: 299900,
-    storePrice: 229900,
-  },
-  {
-    name: 'Rise of the Ronin',
-    genre: 'Acción · RPG',
-    year: 2024,
-    copies: 'Sin cifra pública incluida',
-    description: 'Un RPG de acción ambientado en Japón durante los últimos años del periodo Edo.',
-    image: riseOfTheRoninImage,
-    referencePrice: 299900,
-    storePrice: 219900,
-  },
-  {
-    name: 'Grand Theft Auto VI (GTA 6)',
-    genre: 'Acción · Mundo abierto',
-    year: 2026,
-    copies: 'Sin cifra pública incluida',
-    description: 'Jason y Lucia se abren camino en Leonida, un estado de mundo abierto inspirado en Florida.',
-    image: gta6Image,
-    referencePrice: 399900,
-    storePrice: 349900,
-    platformLabel: 'PS5 · También disponible en Xbox Series X|S',
-    isMultiplatform: true,
-    officialUrl: 'https://www.rockstargames.com/VI',
-  },
-];
+import useCarousel from '../hooks/useCarousel.js';
+import useVideojuegos from '../hooks/useVideojuegos.js';
 
 const priceFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -107,93 +10,18 @@ const priceFormatter = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 });
 
-const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
-const localGameImages = {
-  'asset:astro-bot': astroBotImage,
-  'asset:demons-souls': demonsSoulsImage,
-  'asset:ratchet-rift-apart': ratchetImage,
-  'asset:returnal': returnalImage,
-  'asset:spiderman-2': spiderMan2Image,
-  'asset:stellar-blade': stellarBladeImage,
-  'asset:rise-of-the-ronin': riseOfTheRoninImage,
-  'asset:gta-vi': gta6Image,
-};
-
-function mapApiGame(game) {
-  return {
-    id: game.id,
-    name: game.nombre,
-    platformLabel: game.plataforma,
-    isMultiplatform: game.plataforma.toLowerCase().includes('xbox'),
-    genre: game.genero,
-    year: game.anio,
-    copies: game.copias || 'Sin cifra pública incluida',
-    salesAsOf: game.ventas_fecha,
-    description: game.descripcion,
-    image: localGameImages[game.imagen_url] || game.imagen_url,
-    referencePrice: game.precio_referencia,
-    storePrice: game.precio_tienda,
-    officialUrl: game.url_oficial,
-  };
-}
-
 export default function Videojuegos() {
-  const [games, setGames] = useState(fallbackGames);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [previousIndex, setPreviousIndex] = useState(null);
-  const [direction, setDirection] = useState(1);
-  const [isTransitioning, setIsTransitioning] = useState(false);
+  const { games, catalogError } = useVideojuegos();
+  const {
+    activeIndex,
+    previousIndex,
+    direction,
+    isTransitioning,
+    showItem,
+    handleTransitionEnd,
+  } = useCarousel(games);
   const game = games[activeIndex];
-  const [catalogError, setCatalogError] = useState(null);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    fetch(`${apiUrl}/videojuegos`)
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(typeof result.detail === 'string'
-            ? result.detail
-            : 'No se pudo cargar el catálogo.');
-        }
-        return result;
-      })
-      .then((result) => {
-        if (!isCurrent) return;
-        setGames(result.map(mapApiGame));
-        setActiveIndex(0);
-        setPreviousIndex(null);
-        setIsTransitioning(false);
-        setCatalogError(null);
-      })
-      .catch((error) => {
-        if (isCurrent) setCatalogError(error.message);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
-
-  function showGame(index, slideDirection) {
-    if (games.length === 0) return;
-    const nextIndex = (index + games.length) % games.length;
-    if (nextIndex === activeIndex) return;
-
-    setPreviousIndex(activeIndex);
-    setDirection(slideDirection);
-    setActiveIndex(nextIndex);
-    setIsTransitioning(true);
-  }
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      showGame(activeIndex + 1, 1);
-    }, 5000);
-
-    return () => window.clearInterval(intervalId);
-  }, [activeIndex, games]);
+  const previousGame = previousIndex === null ? null : games[previousIndex];
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -210,16 +38,16 @@ export default function Videojuegos() {
 
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        showGame(activeIndex - 1, -1);
+        showItem(activeIndex - 1, -1);
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        showGame(activeIndex + 1, 1);
+        showItem(activeIndex + 1, 1);
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeIndex, games]);
+  }, [activeIndex, showItem]);
 
   if (!game) {
     return (
@@ -270,10 +98,10 @@ export default function Videojuegos() {
 
         <figure className="photo-card store-slide-card" aria-live="polite">
           <div className="photo-stage game-slide-stage">
-            {isTransitioning && (
+            {isTransitioning && previousGame && (
               <img
                 className={`slide-out-to-${direction === 1 ? 'left' : 'right'}`}
-                src={games[previousIndex].image}
+                src={previousGame.image}
                 alt=""
                 aria-hidden="true"
               />
@@ -284,7 +112,7 @@ export default function Videojuegos() {
               src={game.image}
               alt=""
               aria-hidden="true"
-              onAnimationEnd={() => setIsTransitioning(false)}
+              onAnimationEnd={handleTransitionEnd}
             />
             <div className="photo-hud" aria-hidden="true">
               <span>IMAGEN ILUSTRATIVA</span>
@@ -334,7 +162,7 @@ export default function Videojuegos() {
             type="button"
             aria-label="Juego anterior"
             aria-keyshortcuts="ArrowLeft"
-            onClick={() => showGame(activeIndex - 1, -1)}
+            onClick={() => showItem(activeIndex - 1, -1)}
           >
             <span aria-hidden="true">←</span> Anterior
           </button>
@@ -346,7 +174,7 @@ export default function Videojuegos() {
                 type="button"
                 aria-label={`Ver ${item.name}`}
                 aria-current={index === activeIndex ? 'true' : undefined}
-                onClick={() => showGame(index, index > activeIndex ? 1 : -1)}
+                onClick={() => showItem(index, index > activeIndex ? 1 : -1)}
               />
             ))}
           </div>
@@ -354,7 +182,7 @@ export default function Videojuegos() {
             type="button"
             aria-label="Juego siguiente"
             aria-keyshortcuts="ArrowRight"
-            onClick={() => showGame(activeIndex + 1, 1)}
+            onClick={() => showItem(activeIndex + 1, 1)}
           >
             Siguiente <span aria-hidden="true">→</span>
           </button>
