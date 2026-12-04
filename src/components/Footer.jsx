@@ -40,6 +40,24 @@ export default function Footer() {
           </a>
           <span className="footer-phone">+57 324 362 8343</span>
         </div>
+
+        <div className="min-w-0 rounded-lg border border-[rgb(193_168_243_/20%)] bg-[var(--surface-raised)] p-4">
+          <p className="footer-contact-eyebrow">UBICACIÓN DE REFERENCIA</p>
+          <h2 className="mb-2 text-sm text-[var(--text)]">Visítanos en DAZA</h2>
+          <iframe
+            className="block h-[180px] w-full rounded-lg border border-[var(--border)] bg-[var(--surface-input)] md:h-[150px]"
+            title="Mapa de ubicación de referencia de DAZA GameStore"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=-75.5790%2C6.2440%2C-75.5650%2C6.2520&amp;layer=mapnik&amp;marker=6.2480%2C-75.5720"
+            loading="lazy"
+          />
+          <a
+            href="https://www.openstreetmap.org/?mlat=6.2480&amp;mlon=-75.5720#map=16/6.2480/-75.5720"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Ver ubicación completa <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
       <div className="footer-bottom">
         <p>© {new Date().getFullYear()} {STORE_NAME}. Todos los derechos reservados.</p>

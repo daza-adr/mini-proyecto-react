@@ -102,7 +102,17 @@ export default function UserLogin({
                 {isLoading ? 'Conectando…' : 'Iniciar sesión'}
               </button>
             </form>
-            <p>
+            <button
+              className="mt-3 min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 text-sm font-bold text-[var(--accent-text)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
+              type="button"
+              onClick={() => setMessage({
+                type: 'success',
+                text: 'Recuperación de contraseña: pronto recibirás aquí las instrucciones.',
+              })}
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
+            <p className="login-register-link">
               ¿Aún no tienes cuenta? <a href="#registro">Regístrate</a>
             </p>
           </>
