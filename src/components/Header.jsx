@@ -68,6 +68,15 @@ export default function Header({ activeSession, onLogout }) {
             <a className="flex min-h-9 items-center rounded-lg border border-[var(--accent-hover)] bg-[var(--accent)] px-2 text-xs font-bold text-[var(--text)] transition hover:bg-[var(--accent-hover)] md:px-3 md:text-sm" href="#login">Entrar</a>
           </>
         )}
+        {activeSession?.role !== 'Administrador' && (
+          <a
+            className="flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-[var(--text-muted)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)] md:px-3 md:text-sm"
+            href="#administracion"
+            aria-label="Iniciar sesión como administrador"
+          >
+            Admin
+          </a>
+        )}
       </nav>
     </header>
   );

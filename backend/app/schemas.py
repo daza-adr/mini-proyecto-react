@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
@@ -101,3 +103,79 @@ class UsuarioResponse(BaseModel):
     id: int
     nombre: str
     email: EmailStr
+
+
+def _validate_public_url(value: str | None, field_name: str) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(f"{field_name} debe ser una URL pública HTTP o HTTPS.")
+    return value
+
+
+class VideojuegoCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    plataforma: str = Field(min_length=1, max_length=100)
+    genero: str = Field(min_length=1, max_length=100)
+    anio: int = Field(ge=1970, le=2100)
+    descripcion: str = Field(min_length=1, max_length=1200)
+    imagen_url: str = Field(min_length=1, max_length=2048)
+    precio_referencia: int = Field(gt=0)
+    precio_tienda: int = Field(gt=0)
+    copias: str | None = Field(default=None, max_length=100)
+    ventas_fecha: str | None = Field(default=None, max_length=120)
+    url_oficial: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("nombre", "plataforma", "genero", "descripcion")
+    @classmethod
+    def texto_no_vacio(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Este campo no puede estar vacío.")
+        return value
+
+    @field_validator("imagen_url")
+    @classmethod
+    def validar_imagen_url(cls, value: str) -> str:
+        value = value.strip()
+        if value.startswith("asset:") and value[6:] and all(
+            character.isalnum() or character == "-"
+            for character in value[6:]
+        ):
+            return value
+        validated_url = _validate_public_url(value, "La imagen")
+        if validated_url is None:
+            raise ValueError("La imagen debe ser una URL pública HTTP o HTTPS.")
+        return validated_url
+
+    @field_validator("copias", "ventas_fecha")
+    @classmethod
+    def normalizar_texto_opcional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("url_oficial")
+    @classmethod
+    def validar_url_oficial(cls, value: str | None) -> str | None:
+        return _validate_public_url(value, "El enlace oficial")
+
+
+class VideojuegoResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    plataforma: str
+    genero: str
+    anio: int
+    descripcion: str
+    imagen_url: str
+    precio_referencia: int
+    precio_tienda: int
+    copias: str | None
+    ventas_fecha: str | None
+    url_oficial: str | None

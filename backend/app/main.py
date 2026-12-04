@@ -4,9 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import models
-from .database import Base, engine
+from .database import Base, SessionLocal, engine
 from .routes.admin import router as admin_router
 from .routes.usuarios import router as usuarios_router
+from .routes.videojuegos import router as videojuegos_router
+from .seed import seed_videojuegos
 
 app = FastAPI(title="API de registro", version="1.0.0")
 
@@ -29,11 +31,14 @@ app.add_middleware(
 
 app.include_router(usuarios_router)
 app.include_router(admin_router)
+app.include_router(videojuegos_router)
 
 
 @app.on_event("startup")
 def crear_tablas():
     Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_videojuegos(db)
 
 
 @app.get("/")

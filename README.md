@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Vite muestra la dirección local, normalmente `http://localhost:5173`. El catálogo tiene un carrusel automático con controles manuales y enlaces de consulta por WhatsApp. El catálogo funciona sin la API; el registro y las sesiones de usuario y administrador sí requieren FastAPI. Para crear una cuenta, el nombre debe tener entre 2 y 80 caracteres, el correo debe ser válido y la contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un máximo de 72 bytes UTF-8; la confirmación debe coincidir. Los requisitos aparecen junto a cada campo antes de enviar el formulario. Los precios están en COP como ejemplos editables y deben confirmarse con los valores reales de la tienda antes de publicar. Las imágenes de juegos sin arte autorizado son ilustrativas.
+Vite muestra la dirección local, normalmente `http://localhost:5173`. El catálogo tiene un carrusel automático con controles manuales y enlaces de consulta por WhatsApp. Sin la API se muestra un catálogo de respaldo; para reflejar los cambios hechos por el administrador, registrar usuarios e iniciar sesiones se requiere FastAPI. Para crear una cuenta, el nombre debe tener entre 2 y 80 caracteres, el correo debe ser válido y la contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un máximo de 72 bytes UTF-8; la confirmación debe coincidir. Los requisitos aparecen junto a cada campo antes de enviar el formulario. Los precios están en COP como ejemplos editables y deben confirmarse con los valores reales de la tienda antes de publicar. Las imágenes de juegos sin arte autorizado son ilustrativas.
 
 ## Despliegue en Render
 
@@ -54,7 +54,7 @@ El catálogo es estático, pero las funciones de registro, inicio de sesión y a
    python -m uvicorn app.main:app --reload
    ```
 
-Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios y `POST /admin/login` autentica al administrador; las operaciones de gestión requieren su token Bearer. El frontend usa estos endpoints para registro, inicio de sesión y administración. Las respuestas nunca incluyen hashes de contraseñas. La tabla `usuarios` se crea en Neon al iniciar la API.
+Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios y `POST /admin/login` autentica al administrador. Con el token Bearer, el panel permite crear usuarios en `POST /admin/usuarios` y hacer CRUD de videojuegos en `/admin/videojuegos`; `GET /videojuegos` sirve el catálogo público que aparece en el slider. Al iniciar, la API crea las tablas y carga el catálogo inicial una sola vez. Las imágenes de nuevos juegos deben proporcionarse como URL pública HTTP o HTTPS. Las respuestas nunca incluyen hashes de contraseñas.
 
 Para ejecutar las pruebas del backend desde `backend`, usa `python -m unittest discover -s tests`.
 

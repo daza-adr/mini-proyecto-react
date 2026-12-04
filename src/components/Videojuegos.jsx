@@ -12,7 +12,7 @@ import stellarBladeImage from '../assets/game-worlds/stellar-blade.jpg';
 import spiderMan2Image from '../assets/game-worlds/spiderman-2.jpg';
 import { createWhatsAppLink } from '../constants/store.js';
 
-const games = [
+const fallbackGames = [
   {
     name: 'Astro Bot',
     genre: 'Plataformas · Aventura',
@@ -107,14 +107,77 @@ const priceFormatter = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 });
 
+const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const localGameImages = {
+  'asset:astro-bot': astroBotImage,
+  'asset:demons-souls': demonsSoulsImage,
+  'asset:ratchet-rift-apart': ratchetImage,
+  'asset:returnal': returnalImage,
+  'asset:spiderman-2': spiderMan2Image,
+  'asset:stellar-blade': stellarBladeImage,
+  'asset:rise-of-the-ronin': riseOfTheRoninImage,
+  'asset:gta-vi': gta6Image,
+};
+
+function mapApiGame(game) {
+  return {
+    id: game.id,
+    name: game.nombre,
+    platformLabel: game.plataforma,
+    isMultiplatform: game.plataforma.toLowerCase().includes('xbox'),
+    genre: game.genero,
+    year: game.anio,
+    copies: game.copias || 'Sin cifra pública incluida',
+    salesAsOf: game.ventas_fecha,
+    description: game.descripcion,
+    image: localGameImages[game.imagen_url] || game.imagen_url,
+    referencePrice: game.precio_referencia,
+    storePrice: game.precio_tienda,
+    officialUrl: game.url_oficial,
+  };
+}
+
 export default function Videojuegos() {
+  const [games, setGames] = useState(fallbackGames);
   const [activeIndex, setActiveIndex] = useState(0);
   const [previousIndex, setPreviousIndex] = useState(null);
   const [direction, setDirection] = useState(1);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const game = games[activeIndex];
+  const [catalogError, setCatalogError] = useState(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    fetch(`${apiUrl}/videojuegos`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof result.detail === 'string'
+            ? result.detail
+            : 'No se pudo cargar el catálogo.');
+        }
+        return result;
+      })
+      .then((result) => {
+        if (!isCurrent) return;
+        setGames(result.map(mapApiGame));
+        setActiveIndex(0);
+        setPreviousIndex(null);
+        setIsTransitioning(false);
+        setCatalogError(null);
+      })
+      .catch((error) => {
+        if (isCurrent) setCatalogError(error.message);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   function showGame(index, slideDirection) {
+    if (games.length === 0) return;
     const nextIndex = (index + games.length) % games.length;
     if (nextIndex === activeIndex) return;
 
@@ -130,7 +193,7 @@ export default function Videojuegos() {
     }, 5000);
 
     return () => window.clearInterval(intervalId);
-  }, [activeIndex]);
+  }, [activeIndex, games]);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -156,7 +219,16 @@ export default function Videojuegos() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeIndex]);
+  }, [activeIndex, games]);
+
+  if (!game) {
+    return (
+      <div className="store-page" id="inicio">
+        <p role="status">No hay videojuegos disponibles en el catálogo.</p>
+        {catalogError && <p className="form-message" role="alert">{catalogError}</p>}
+      </div>
+    );
+  }
 
   const discount = Math.round((1 - game.storePrice / game.referencePrice) * 100);
   const purchaseLink = createWhatsAppLink(
@@ -165,6 +237,11 @@ export default function Videojuegos() {
 
   return (
     <div className="store-page" id="inicio">
+      {catalogError && (
+        <p className="form-message" role="status">
+          No se pudo actualizar el catálogo desde el servidor. Se muestra la última versión disponible.
+        </p>
+      )}
       <header className="store-heading">
         <div className="store-heading-content">
           <img className="brand-logo brand-logo-hero" src={brandLogo} alt="" />
