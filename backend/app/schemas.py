@@ -70,6 +70,8 @@ class UsuarioCreate(BaseModel):
     telefono: str = Field(min_length=7, max_length=20)
     email: EmailStr
     password: str = Field(min_length=8)
+    acepta_tratamiento_datos: Literal[True]
+    acepta_tratamiento_datos: Literal[True]
 
     @field_validator("nombre", "apellido")
     @classmethod

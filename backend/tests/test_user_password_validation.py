@@ -10,6 +10,8 @@ PROFILE_FIELDS = {
     "numero_documento": "12345678",
     "direccion": "Calle 1 # 2-3",
     "telefono": "+57 300 1234567",
+    "acepta_tratamiento_datos": True,
+    "acepta_tratamiento_datos": True,
 }
 
 
@@ -45,6 +47,28 @@ class UserPasswordValidationTests(unittest.TestCase):
         )
 
         self.assertEqual(usuario.password, "ClaveSegura1")
+        self.assertTrue(usuario.acepta_tratamiento_datos)
+
+    def test_registration_rejects_missing_or_denied_data_processing_consent(self):
+        registration_data = {
+            "nombre": "Ada Lovelace",
+            **PROFILE_FIELDS,
+            "email": "ada@example.com",
+            "password": "ClaveSegura1",
+        }
+
+        with self.assertRaises(ValidationError):
+            UsuarioCreate(**{
+                **registration_data,
+                "acepta_tratamiento_datos": False,
+            })
+
+        with self.assertRaises(ValidationError):
+            UsuarioCreate(**{
+                key: value
+                for key, value in registration_data.items()
+                if key != "acepta_tratamiento_datos"
+            })
 
     def test_registration_rejects_password_missing_a_character_type(self):
         for password in ("solominuscula1", "SOLOMAYUSCULA1", "SinNumero"):

@@ -152,7 +152,7 @@ export default function App() {
       : null;
 
   return (
-    <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}`}>
+    <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}`}>
       <Header
         activeSession={activeSession}
         onLogout={adminToken ? handleAdminLogout : handleUserLogout}

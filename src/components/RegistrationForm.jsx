@@ -31,7 +31,7 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-function validate(values) {
+function validate(values, acceptsDataTreatment) {
   const errors = {};
   const nombreLength = Array.from(values.nombre.trim()).length;
   const apellidoLength = Array.from(values.apellido.trim()).length;
@@ -72,15 +72,20 @@ function validate(values) {
     errors.confirmPassword = 'Las contraseñas deben coincidir.';
   }
 
+  if (!acceptsDataTreatment) {
+    errors.dataTreatment = 'Debes autorizar el tratamiento de tus datos para crear la cuenta.';
+  }
+
   return errors;
 }
 
 export default function RegistrationForm() {
   const [values, setValues] = useState(initialValues);
   const [touched, setTouched] = useState({});
+  const [acceptsDataTreatment, setAcceptsDataTreatment] = useState(false);
   const [message, setMessage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const errors = validate(values);
+  const errors = validate(values, acceptsDataTreatment);
   const nombreLength = Array.from(values.nombre.trim()).length;
 
   function handleChange(event) {
@@ -106,6 +111,7 @@ export default function RegistrationForm() {
       email: true,
       password: true,
       confirmPassword: true,
+      dataTreatment: true,
     });
 
     if (Object.keys(errors).length > 0) {
@@ -129,6 +135,7 @@ export default function RegistrationForm() {
           telefono: values.telefono.trim(),
           email: values.email.trim(),
           password: values.password,
+          acepta_tratamiento_datos: acceptsDataTreatment,
         }),
       });
 
@@ -142,6 +149,7 @@ export default function RegistrationForm() {
 
       setValues(initialValues);
       setTouched({});
+      setAcceptsDataTreatment(false);
       setMessage({
         type: 'success',
         text: `Cuenta creada para ${result.email}.`,
@@ -281,7 +289,7 @@ export default function RegistrationForm() {
           const showMissingRequirements = Boolean(touched[field.name]);
 
           return (
-            <div className="form-field" key={field.name}>
+            <div className={`form-field registration-field registration-field-${field.name}`} key={field.name}>
               <label htmlFor={field.name}>{field.label}</label>
               {field.type === 'select' ? (
                 <select
@@ -331,6 +339,31 @@ export default function RegistrationForm() {
             </div>
           );
         })}
+        <div className="registration-consent">
+          <label htmlFor="data-treatment-consent">
+            <input
+              id="data-treatment-consent"
+              type="checkbox"
+              checked={acceptsDataTreatment}
+              onChange={(event) => {
+                setAcceptsDataTreatment(event.target.checked);
+                setTouched((current) => ({ ...current, dataTreatment: true }));
+                setMessage(null);
+              }}
+              aria-invalid={Boolean(touched.dataTreatment && errors.dataTreatment)}
+              aria-describedby={touched.dataTreatment && errors.dataTreatment ? 'data-treatment-error' : undefined}
+              required
+            />
+            <span>
+              Autorizo a DAZA GameStore a tratar mis datos personales para crear y administrar mi cuenta.
+            </span>
+          </label>
+          {touched.dataTreatment && errors.dataTreatment && (
+            <span className="field-error" id="data-treatment-error">
+              {errors.dataTreatment}
+            </span>
+          )}
+        </div>
         <button className="registration-submit" type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>

@@ -2697,3 +2697,161 @@ main {
     @apply [height:180px];
   }
 }
+
+.app.registration-mode {
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.app.registration-mode main {
+  display: grid;
+  height: 100dvh;
+  min-height: 100dvh;
+  padding: 88px 24px 12px;
+  place-items: center;
+}
+
+.app.registration-mode .site-footer {
+  display: none;
+}
+
+.registration-mode .registration {
+  width: min(100%, 1200px);
+  min-height: calc(100dvh - 100px);
+  max-height: calc(100dvh - 100px);
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 16px clamp(18px, 3vw, 32px);
+}
+
+.registration-mode .registration-heading {
+  margin-bottom: 8px;
+}
+
+.registration-mode .brand-logo-registration {
+  width: 46px;
+  height: 46px;
+}
+
+.registration-mode .registration-intro {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.registration-mode .registration-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 14px;
+}
+
+.registration-mode .registration-field {
+  gap: 4px;
+  font-size: 13px;
+}
+
+.registration-mode .registration-field input,
+.registration-mode .registration-field select {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.registration-mode .registration-field .field-requirements {
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+}
+
+.registration-mode .registration-field .field-requirement {
+  gap: 5px;
+  line-height: 1.25;
+}
+
+.registration-mode .registration-field .requirement-indicator {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
+
+.registration-mode .registration-field-password .field-requirements {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.registration-mode .registration-consent,
+.registration-mode .registration-submit,
+.registration-mode .registration-form > .form-message {
+  grid-column: 1 / -1;
+}
+
+.registration-consent {
+  display: grid;
+  gap: 5px;
+  padding-top: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.registration-consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.registration-consent input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent-hover);
+}
+
+.registration-consent input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+.registration-mode .registration-submit {
+  padding: 9px 16px;
+}
+
+.registration-mode a[aria-label="Contactar a DAZA GameStore por WhatsApp"] {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .registration-mode .registration-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .app.registration-mode {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .app.registration-mode main {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    padding: 126px 14px 20px;
+  }
+
+  .registration-mode .registration {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 560px) {
+  .registration-mode .registration-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
