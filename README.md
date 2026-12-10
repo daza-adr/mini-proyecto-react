@@ -50,7 +50,7 @@ El catálogo puede mostrar datos de respaldo, pero el checkout y la verificació
    ```
 
 4. Abre `backend/.env` y configura `DATABASE_URL` con la cadena de conexión de Neon (debe incluir `sslmode=require`), `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Genera una clave segura con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Usa una contraseña de administrador única. No compartas ni subas este archivo; está excluido de Git.
-5. Configura `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `FRONTEND_URL` y las credenciales Sandbox `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET` en `backend/.env`. La API key se crea en Resend y el remitente debe estar verificado en esa cuenta. Configura en el panel Sandbox de Wompi la URL pública `https://mini-proyecto-react-api.onrender.com/checkout/webhooks/wompi` como destino de eventos. Nunca uses o publiques secretos de producción en esta integración demostrativa.
+5. Configura `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `FRONTEND_URL` y las credenciales Sandbox `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET` en `backend/.env`. La API key se crea en Resend y el remitente debe estar verificado en esa cuenta. `FRONTEND_URL` debe usar HTTPS en Render; HTTP solo se admite para `localhost` durante desarrollo local. Configura en el panel Sandbox de Wompi la URL pública `https://mini-proyecto-react-api.onrender.com/checkout/webhooks/wompi` como destino de eventos. Nunca uses o publiques secretos de producción en esta integración demostrativa.
 6. Inicia FastAPI desde la carpeta `backend`:
 
    ```powershell

@@ -31,14 +31,21 @@ export default function PaymentResult({ transactionId, onPaymentApproved }) {
       const response = await fetch(
         `${apiUrl}/checkout/transactions/${encodeURIComponent(transactionId)}`,
       );
-      const body = await response.json();
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        throw new Error('El servidor devolvió una respuesta de pago no válida.');
+      }
       if (!response.ok) {
         throw new Error(typeof body.detail === 'string' ? body.detail : 'No se pudo verificar el pago.');
       }
       setResult(body);
       if (body.status === 'APPROVED') onPaymentApproved();
     } catch (requestError) {
-      setError(requestError.message || 'No se pudo verificar el estado del pago.');
+      setError(requestError instanceof TypeError
+        ? 'No se pudo conectar con el servidor de pagos.'
+        : requestError.message || 'No se pudo verificar el estado del pago.');
     } finally {
       setIsLoading(false);
     }

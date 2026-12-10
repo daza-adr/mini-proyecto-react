@@ -5,11 +5,13 @@ import { apiUrl } from '../hooks/useVideojuegos.js';
 function WompiCheckoutButton({ checkout }) {
   const formRef = useRef(null);
   const [scriptError, setScriptError] = useState('');
+  const [scriptLoadAttempt, setScriptLoadAttempt] = useState(0);
 
   useEffect(() => {
     const form = formRef.current;
     if (!form) return undefined;
 
+    let isCurrent = true;
     setScriptError('');
     const script = document.createElement('script');
     script.src = 'https://checkout.wompi.co/widget.js';
@@ -25,14 +27,32 @@ function WompiCheckoutButton({ checkout }) {
     script.setAttribute('data-customer-data:email', checkout.email);
     script.setAttribute('data-customer-data:phone-number', checkout.telefono);
     script.setAttribute('data-customer-data:phone-number-prefix', '+57');
-    script.onerror = () => setScriptError('No se pudo cargar el checkout seguro de Wompi. Intenta nuevamente.');
+    script.onerror = () => {
+      if (isCurrent) {
+        setScriptError('No se pudo cargar el checkout seguro de Wompi. Intenta nuevamente.');
+      }
+    };
     form.appendChild(script);
-    return () => form.replaceChildren();
-  }, [checkout]);
+    return () => {
+      isCurrent = false;
+      form.replaceChildren();
+    };
+  }, [checkout, scriptLoadAttempt]);
 
   return (
     <>
-      {scriptError && <p className="form-message" role="alert">{scriptError}</p>}
+      {scriptError && (
+        <div>
+          <p className="form-message" role="alert">{scriptError}</p>
+          <button
+            className="store-secondary-button"
+            type="button"
+            onClick={() => setScriptLoadAttempt((attempt) => attempt + 1)}
+          >
+            Reintentar cargar el pago
+          </button>
+        </div>
+      )}
       <form className="wompi-checkout-form" ref={formRef} aria-label="Pago seguro de Wompi" />
     </>
   );
@@ -106,7 +126,12 @@ export default function Checkout({ items, userSession }) {
           items: items.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
         }),
       });
-      const result = await response.json();
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('El servidor devolvió una respuesta de pago no válida.');
+      }
       if (!response.ok) {
         const detail = Array.isArray(result.detail)
           ? result.detail.map((issue) => issue.msg).filter(Boolean).join(' ')
@@ -115,7 +140,9 @@ export default function Checkout({ items, userSession }) {
       }
       setCheckout(result);
     } catch (requestError) {
-      setError(requestError.message || 'No se pudo conectar con el servidor de pagos.');
+      setError(requestError instanceof TypeError
+        ? 'No se pudo conectar con el servidor de pagos. Inténtalo nuevamente.'
+        : requestError.message || 'No se pudo preparar el pedido.');
     } finally {
       setIsLoading(false);
     }

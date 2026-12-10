@@ -15,10 +15,12 @@ export default function PasswordRecovery() {
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [resetToken, setResetToken] = useState(getResetToken);
+  const [resetComplete, setResetComplete] = useState(false);
 
   useEffect(() => {
     const handleHashChange = () => {
       setResetToken(getResetToken());
+      setResetComplete(false);
       setMessage(null);
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -58,12 +60,19 @@ export default function PasswordRecovery() {
           ? { token: resetToken, password }
           : { email }),
       });
-      const result = await response.json();
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('El servidor devolvió una respuesta no válida. Inténtalo más tarde.');
+      }
       if (!response.ok) {
-        const detail = typeof result.detail === 'string'
-          ? result.detail
-          : 'No se pudo completar la solicitud. Inténtalo de nuevo.';
-        throw new Error(detail);
+        const detail = Array.isArray(result.detail)
+          ? result.detail.map((issue) => issue.msg).filter(Boolean).join(' ')
+          : result.detail;
+        throw new Error(typeof detail === 'string' && detail
+          ? detail
+          : 'No se pudo completar la solicitud. Inténtalo de nuevo.');
       }
 
       if (isReset) {
@@ -73,6 +82,7 @@ export default function PasswordRecovery() {
           `${window.location.pathname}${window.location.search}#recuperar-contrasena`,
         );
         setResetToken(null);
+        setResetComplete(true);
         setPassword('');
         setConfirmPassword('');
         setMessage({
@@ -86,7 +96,12 @@ export default function PasswordRecovery() {
         });
       }
     } catch (error) {
-      setMessage({ type: 'error', text: error.message });
+      setMessage({
+        type: 'error',
+        text: error instanceof TypeError
+          ? 'No se pudo conectar con el servidor. Inténtalo nuevamente.'
+          : error.message,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -102,16 +117,22 @@ export default function PasswordRecovery() {
           <div>
             <p>DAZA GAMESTORE // CLIENTES</p>
             <h2 id="password-recovery-title">
-              {isReset ? 'Crear contraseña nueva' : 'Recuperar contraseña'}
+              {resetComplete
+                ? 'Contraseña actualizada'
+                : isReset
+                  ? 'Crear contraseña nueva'
+                  : 'Recuperar contraseña'}
             </h2>
           </div>
         </div>
         <p>
-          {isReset
-            ? 'Elige una contraseña segura para volver a acceder a tu cuenta.'
-            : 'Escribe el correo electrónico asociado a la cuenta cuya contraseña quieres cambiar.'}
+          {resetComplete
+            ? 'Ya puedes iniciar sesión con tu nueva contraseña.'
+            : isReset
+              ? 'Elige una contraseña segura para volver a acceder a tu cuenta.'
+              : 'Escribe el correo electrónico asociado a la cuenta cuya contraseña quieres cambiar.'}
         </p>
-        {message?.type !== 'success' || !isReset ? (
+        {!resetComplete && (message?.type !== 'success' || !isReset) ? (
           <form className="registration-form" onSubmit={handleSubmit}>
             {isReset ? (
               <>

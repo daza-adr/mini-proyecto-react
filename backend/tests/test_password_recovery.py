@@ -11,7 +11,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 from app.auth import verify_password
 from app.models import PasswordResetToken, Usuario
-from app.password_reset import send_password_reset_email
+from app.password_reset import send_password_reset_email, validate_email_configuration
 from app.routes.usuarios import (
     PASSWORD_RESET_TOKEN_SECONDS,
     restablecer_contrasena,
@@ -79,6 +79,16 @@ class PasswordRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(urlopen_mock.call_args.kwargs["timeout"], 15)
 
+    def test_password_reset_allows_http_only_for_local_development(self):
+        with patch.dict(os.environ, {"FRONTEND_URL": "http://localhost:5173"}):
+            validate_email_configuration()
+
+        with patch.dict(os.environ, {"FRONTEND_URL": "http://store.example.com"}):
+            with self.assertRaises(HTTPException) as error:
+                validate_email_configuration()
+
+        self.assertEqual(error.exception.status_code, 503)
+
     def test_unknown_email_returns_same_message_without_sending_email(self):
         db = Mock()
         db.scalar.return_value = None
@@ -91,6 +101,26 @@ class PasswordRecoveryTests(unittest.TestCase):
 
         send_email.assert_not_called()
         self.assertIn("Si existe una cuenta", result["message"])
+
+    def test_failed_email_delivery_removes_the_new_reset_token(self):
+        user = Usuario(id=7, email="ana@example.com")
+        db = Mock()
+        db.scalar.return_value = user
+
+        with self.assertLogs("app.routes.usuarios", level="ERROR"):
+            with patch(
+                "app.routes.usuarios.send_password_reset_email",
+                side_effect=OSError("Resend unavailable"),
+            ):
+                with self.assertRaises(HTTPException) as error:
+                    solicitar_recuperacion(
+                        PasswordResetRequest(email="ana@example.com"),
+                        db,
+                    )
+
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertEqual(db.execute.call_count, 2)
+        self.assertEqual(db.commit.call_count, 2)
 
     def test_reset_updates_password_and_consumes_token(self):
         token = "single-use-reset-token"

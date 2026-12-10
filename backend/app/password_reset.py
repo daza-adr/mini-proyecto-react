@@ -21,10 +21,18 @@ def _email_settings() -> tuple[str, str, str]:
     sender = _required_setting("RESEND_FROM_EMAIL")
     frontend_url = _required_setting("FRONTEND_URL")
     parsed_url = urlparse(frontend_url)
-    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+    is_https = parsed_url.scheme == "https" and bool(parsed_url.netloc)
+    is_local_http = (
+        parsed_url.scheme == "http"
+        and parsed_url.hostname in {"localhost", "127.0.0.1", "::1"}
+    )
+    if not is_https and not is_local_http:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="FRONTEND_URL debe ser una URL HTTP o HTTPS válida.",
+            detail=(
+                "FRONTEND_URL debe usar HTTPS; HTTP solo se permite "
+                "para localhost en desarrollo."
+            ),
         )
     return api_key, sender, frontend_url
 
