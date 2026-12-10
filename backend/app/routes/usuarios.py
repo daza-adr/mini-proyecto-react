@@ -2,6 +2,7 @@ import hashlib
 import logging
 import secrets
 import time
+from urllib.error import HTTPError
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, select
@@ -25,6 +26,39 @@ from ..security import ACCESS_TOKEN_MINUTES, create_user_token, get_current_admi
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 logger = logging.getLogger(__name__)
 PASSWORD_RESET_TOKEN_SECONDS = 30 * 60
+
+
+def _delete_password_reset_token(db: Session, token_hash: str) -> None:
+    db.execute(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash,
+        ),
+    )
+    db.commit()
+
+
+def _resend_rejection_message(status_code: int) -> str:
+    if status_code == 401:
+        return (
+            "Resend rechazó la API key. Revisa RESEND_API_KEY en Render "
+            "y confirma que siga activa."
+        )
+    if status_code == 403:
+        return (
+            "Resend no autorizó el envío. Verifica que RESEND_FROM_EMAIL "
+            "use un dominio validado en Resend."
+        )
+    if status_code in {400, 422}:
+        return (
+            "Resend rechazó los datos del remitente o destinatario. "
+            "Verifica RESEND_FROM_EMAIL y que el dominio esté validado."
+        )
+    if status_code == 429:
+        return "Resend limitó temporalmente los envíos. Espera e inténtalo más tarde."
+    return (
+        f"Resend rechazó el envío (HTTP {status_code}). "
+        "Revisa la configuración del correo en Render."
+    )
 
 
 def _obtener_usuario(db: Session, usuario_id: int) -> Usuario:
@@ -121,24 +155,25 @@ def solicitar_recuperacion(
     try:
         send_password_reset_email(usuario.email, token)
     except HTTPException:
-        db.execute(
-            delete(PasswordResetToken).where(
-                PasswordResetToken.token_hash == token_hash,
-            ),
-        )
-        db.commit()
+        _delete_password_reset_token(db, token_hash)
         raise
-    except OSError as error:
-        logger.exception("No se pudo enviar el correo de recuperación.")
-        db.execute(
-            delete(PasswordResetToken).where(
-                PasswordResetToken.token_hash == token_hash,
-            ),
+    except HTTPError as error:
+        logger.error(
+            "Resend rechazó el correo de recuperación (HTTP %s).",
+            error.code,
         )
-        db.commit()
+        error.close()
+        _delete_password_reset_token(db, token_hash)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No se pudo enviar el correo. Inténtalo más tarde.",
+            detail=_resend_rejection_message(error.code),
+        ) from error
+    except OSError as error:
+        logger.exception("No se pudo conectar con el proveedor de correo.")
+        _delete_password_reset_token(db, token_hash)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No fue posible conectar con el servicio de correo. Inténtalo más tarde.",
         ) from error
 
     return {

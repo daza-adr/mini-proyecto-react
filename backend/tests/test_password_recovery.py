@@ -3,6 +3,7 @@ import json
 import os
 import time
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
@@ -119,6 +120,36 @@ class PasswordRecoveryTests(unittest.TestCase):
                     )
 
         self.assertEqual(error.exception.status_code, 503)
+        self.assertIn("conectar", error.exception.detail)
+        self.assertEqual(db.execute.call_count, 2)
+        self.assertEqual(db.commit.call_count, 2)
+
+    def test_resend_rejection_reports_remitter_configuration_without_leaking_provider_data(self):
+        user = Usuario(id=7, email="ana@example.com")
+        db = Mock()
+        db.scalar.return_value = user
+        provider_error = HTTPError(
+            "https://api.resend.com/emails",
+            403,
+            "Forbidden",
+            {},
+            None,
+        )
+
+        with self.assertLogs("app.routes.usuarios", level="ERROR"):
+            with patch(
+                "app.routes.usuarios.send_password_reset_email",
+                side_effect=provider_error,
+            ):
+                with self.assertRaises(HTTPException) as error:
+                    solicitar_recuperacion(
+                        PasswordResetRequest(email="ana@example.com"),
+                        db,
+                    )
+
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertIn("RESEND_FROM_EMAIL", error.exception.detail)
+        self.assertNotIn("Forbidden", error.exception.detail)
         self.assertEqual(db.execute.call_count, 2)
         self.assertEqual(db.commit.call_count, 2)
 
