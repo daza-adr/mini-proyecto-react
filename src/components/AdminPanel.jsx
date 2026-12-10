@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 import { documentTypeLabels, documentTypes } from '../constants/documents.js';
+import AdminOrders from './AdminOrders.jsx';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 const emptyUser = {
@@ -589,6 +590,15 @@ export default function AdminPanel({ token, onLogout }) {
           >
             Videojuegos ({games.length})
           </button>
+          <button
+            className={`admin-secondary-button ${activeTab === 'orders' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'orders'}
+            onClick={() => { setActiveTab('orders'); setMessage(null); }}
+          >
+            Pedidos
+          </button>
         </div>
         <button className="admin-secondary-button" type="button" onClick={onLogout}>
           Cerrar sesión
@@ -714,6 +724,7 @@ export default function AdminPanel({ token, onLogout }) {
               />
             </AdminDialog>
           )}
+
           {games.length === 0 && !isLoading ? (
             <p>No hay videojuegos en el catálogo.</p>
           ) : (
@@ -764,6 +775,8 @@ export default function AdminPanel({ token, onLogout }) {
           )}
         </>
       )}
+
+      {activeTab === 'orders' && <AdminOrders token={token} onLogout={onLogout} />}
 
       {deleteTarget && (
         <AdminDialog

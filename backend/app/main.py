@@ -8,6 +8,7 @@ from . import models
 from .database import Base, SessionLocal, engine
 from .routes.admin import router as admin_router
 from .routes.checkout import router as checkout_router
+from .routes.pedidos import router as pedidos_router
 from .routes.usuarios import router as usuarios_router
 from .routes.videojuegos import router as videojuegos_router
 from .seed import seed_videojuegos
@@ -34,6 +35,7 @@ app.add_middleware(
 app.include_router(usuarios_router)
 app.include_router(admin_router)
 app.include_router(checkout_router)
+app.include_router(pedidos_router)
 app.include_router(videojuegos_router)
 
 
@@ -48,6 +50,21 @@ def crear_tablas():
             "ADD COLUMN IF NOT EXISTS numero_documento VARCHAR(30), "
             "ADD COLUMN IF NOT EXISTS direccion VARCHAR(200), "
             "ADD COLUMN IF NOT EXISTS telefono VARCHAR(20)"
+        ))
+        connection.execute(text(
+            "ALTER TABLE ordenes_pago "
+            "ADD COLUMN IF NOT EXISTS subtotal_centavos INTEGER NOT NULL DEFAULT 0, "
+            "ADD COLUMN IF NOT EXISTS costos_adicionales_centavos INTEGER NOT NULL DEFAULT 0, "
+            "ADD COLUMN IF NOT EXISTS detalle_pedido TEXT NOT NULL DEFAULT '[]', "
+            "ADD COLUMN IF NOT EXISTS usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL, "
+            "ADD COLUMN IF NOT EXISTS fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW(), "
+            "ADD COLUMN IF NOT EXISTS estado_pedido VARCHAR(20) NOT NULL DEFAULT 'PENDING', "
+            "ADD COLUMN IF NOT EXISTS nombre_completo VARCHAR(120), "
+            "ADD COLUMN IF NOT EXISTS correo_cliente VARCHAR(254), "
+            "ADD COLUMN IF NOT EXISTS telefono_cliente VARCHAR(20), "
+            "ADD COLUMN IF NOT EXISTS direccion_entrega VARCHAR(200), "
+            "ADD COLUMN IF NOT EXISTS ciudad VARCHAR(100), "
+            "ADD COLUMN IF NOT EXISTS departamento VARCHAR(100)"
         ))
     with SessionLocal() as db:
         seed_videojuegos(db)

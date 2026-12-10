@@ -108,3 +108,53 @@ def get_current_admin(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return username
+
+
+def get_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+) -> int:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Debes iniciar sesión para consultar tus pedidos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            _secret_key(),
+            algorithms=["HS256"],
+        )
+    except InvalidTokenError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión de usuario no es válida o ha caducado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    user_id = payload.get("sub")
+    if payload.get("role") != "user" or not isinstance(user_id, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión no pertenece a una cuenta de cliente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        parsed_user_id = int(user_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión de usuario no es válida.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+    if parsed_user_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión de usuario no es válida.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return parsed_user_id

@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -251,8 +252,35 @@ class CheckoutItem(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
+    nombre_completo: str = Field(min_length=2, max_length=120)
     email: EmailStr
+    telefono: str = Field(min_length=7, max_length=20)
+    direccion: str = Field(min_length=3, max_length=200)
+    ciudad: str = Field(min_length=2, max_length=100)
+    departamento: str = Field(min_length=2, max_length=100)
     items: list[CheckoutItem] = Field(min_length=1, max_length=20)
+
+    @field_validator("nombre_completo", "telefono", "direccion", "ciudad", "departamento")
+    @classmethod
+    def normalizar_datos_cliente(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Ingresa al menos 2 caracteres.")
+        return value
+
+    @field_validator("telefono")
+    @classmethod
+    def validar_telefono_contacto(cls, value: str) -> str:
+        if not 7 <= len(re.sub(r"\D", "", value)) <= 15:
+            raise ValueError("El número de contacto debe tener entre 7 y 15 dígitos.")
+        return value
+
+    @field_validator("direccion")
+    @classmethod
+    def validar_direccion_entrega(cls, value: str) -> str:
+        if len(value) < 3:
+            raise ValueError("La dirección debe tener al menos 3 caracteres.")
+        return value
 
     @field_validator("email")
     @classmethod
@@ -265,3 +293,13 @@ class CheckoutRequest(BaseModel):
         if len(ids) != len(set(ids)):
             raise ValueError("No repitas un videojuego en el carrito.")
         return self
+
+
+class PedidoEstadoUpdate(BaseModel):
+    estado_pedido: Literal[
+        "PENDING",
+        "PROCESSING",
+        "SHIPPED",
+        "DELIVERED",
+        "CANCELLED",
+    ]

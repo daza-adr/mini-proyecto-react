@@ -1,13 +1,13 @@
 import os
-import unittest
 import json
+import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 from fastapi import HTTPException
 
-from app.models import OrdenPago
+from app.models import OrdenPago, Usuario
 from app.routes.checkout import (
     _integrity_signature,
     _sandbox_config,
@@ -52,31 +52,73 @@ class CheckoutConfigurationTests(unittest.TestCase):
 class CheckoutRequestTests(unittest.TestCase):
     def test_normalizes_email_and_rejects_duplicate_products(self):
         request = CheckoutRequest(
+            nombre_completo="  Cliente de prueba  ",
             email="  STORE@example.com ",
+            telefono="3001234567",
+            direccion="  Calle 1 # 2-3  ",
+            ciudad=" Bogotá ",
+            departamento=" Cundinamarca ",
             items=[CheckoutItem(product_id=1, quantity=2)],
         )
         self.assertEqual(request.email, "store@example.com")
+        self.assertEqual(request.nombre_completo, "Cliente de prueba")
+        self.assertEqual(request.direccion, "Calle 1 # 2-3")
 
         with self.assertRaises(ValueError):
             CheckoutRequest(
+                nombre_completo="Cliente de prueba",
                 email="store@example.com",
+                telefono="3001234567",
+                direccion="Calle 1 # 2-3",
+                ciudad="Bogotá",
+                departamento="Cundinamarca",
                 items=[
                     CheckoutItem(product_id=1, quantity=1),
                     CheckoutItem(product_id=1, quantity=2),
                 ],
             )
 
+    def test_requires_valid_contact_and_shipping_information(self):
+        with self.assertRaises(ValueError):
+            CheckoutRequest(
+                nombre_completo="Cliente",
+                email="buyer@example.com",
+                telefono="12345",
+                direccion="Calle 1",
+                ciudad="Bogotá",
+                departamento="Cundinamarca",
+                items=[CheckoutItem(product_id=1, quantity=1)],
+            )
+
 
 class CheckoutRouteTests(unittest.TestCase):
     def test_checkout_amount_comes_from_server_catalog_prices(self):
-        first_product = type("Product", (), {"id": 1, "precio_tienda": 200000})()
-        second_product = type("Product", (), {"id": 2, "precio_tienda": 125000})()
+        first_product = type(
+            "Product",
+            (),
+            {"id": 1, "nombre": "Juego 1", "precio_tienda": 200000},
+        )()
+        second_product = type(
+            "Product",
+            (),
+            {"id": 2, "nombre": "Juego 2", "precio_tienda": 125000},
+        )()
 
         class FakeDb:
             order = None
 
             def scalars(self, _statement):
                 return type("Result", (), {"all": lambda _self: [first_product, second_product]})()
+
+            def get(self, model, _identifier):
+                if model is Usuario:
+                    return Usuario(
+                        id=7,
+                        nombre="Cliente",
+                        apellido="de prueba",
+                        email="buyer@example.com",
+                    )
+                return None
 
             def add(self, order):
                 self.order = order
@@ -92,7 +134,12 @@ class CheckoutRouteTests(unittest.TestCase):
             "FRONTEND_URL": "https://store.example.com",
         }
         request = CheckoutRequest(
-            email="buyer@example.com",
+            nombre_completo="Cliente de prueba",
+            email="spoofed@example.com",
+            telefono="3001234567",
+            direccion="Calle 1 # 2-3",
+            ciudad="Bogotá",
+            departamento="Cundinamarca",
             items=[
                 CheckoutItem(product_id=1, quantity=2),
                 CheckoutItem(product_id=2, quantity=1),
@@ -103,11 +150,22 @@ class CheckoutRouteTests(unittest.TestCase):
             "app.routes.checkout.secrets.token_hex",
             return_value="a" * 32,
         ):
-            result = crear_sesion_checkout(request, db)
+            result = crear_sesion_checkout(request, db, usuario_id=7)
 
         self.assertEqual(result["amount_in_cents"], 52500000)
+        self.assertEqual(result["subtotal_pesos"], 525000)
+        self.assertEqual(result["costos_adicionales_pesos"], 0)
+        self.assertEqual(result["total_pesos"], 525000)
         self.assertEqual(result["reference"], "a" * 32)
         self.assertEqual(db.order.monto_centavos, result["amount_in_cents"])
+        self.assertEqual(db.order.usuario_id, 7)
+        self.assertEqual(db.order.estado_pedido, "PENDING")
+        self.assertEqual(db.order.nombre_completo, "Cliente de prueba")
+        self.assertEqual(db.order.direccion_entrega, "Calle 1 # 2-3")
+        self.assertEqual(db.order.correo_cliente, "buyer@example.com")
+        self.assertEqual(db.order.ciudad, "Bogotá")
+        self.assertEqual(db.order.departamento, "Cundinamarca")
+        self.assertIn('"quantity": 2', db.order.detalle_pedido)
 
     def test_verification_rejects_transaction_amount_mismatch(self):
         order = OrdenPago(
@@ -157,6 +215,59 @@ class CheckoutRouteTests(unittest.TestCase):
                 verificar_transaccion("transaction-id", FakeDb())
 
         self.assertEqual(error.exception.status_code, 409)
+
+    def test_verification_persists_wompi_payment_states(self):
+        config = {
+            "WOMPI_ENVIRONMENT": "sandbox",
+            "WOMPI_PUBLIC_KEY": "pub_test_example",
+            "WOMPI_PRIVATE_KEY": "prv_test_example",
+            "WOMPI_INTEGRITY_SECRET": "test_integrity_example",
+        }
+
+        for index, state in enumerate(("PENDING", "APPROVED", "DECLINED", "VOIDED")):
+            with self.subTest(state=state):
+                transaction_id = f"transaction-{index}"
+                order = OrdenPago(
+                    referencia="order-reference",
+                    monto_centavos=500000,
+                    estado="PENDING",
+                )
+
+                class FakeDb:
+                    def get(self, _model, _reference):
+                        return order
+
+                    def commit(self):
+                        pass
+
+                payload = {
+                    "data": {
+                        "id": transaction_id,
+                        "reference": "order-reference",
+                        "amount_in_cents": 500000,
+                        "currency": "COP",
+                        "status": state,
+                        "status_message": f"Provider status {state}",
+                    },
+                }
+                response = type(
+                    "Response",
+                    (),
+                    {
+                        "__enter__": lambda self: self,
+                        "__exit__": lambda self, *_args: None,
+                        "read": lambda self: json.dumps(payload).encode(),
+                    },
+                )()
+                with patch.dict(os.environ, config, clear=False), patch(
+                    "app.routes.checkout.urlopen",
+                    return_value=response,
+                ):
+                    result = verificar_transaccion(transaction_id, FakeDb())
+
+                self.assertEqual(result["status"], state)
+                self.assertEqual(result["status_message"], f"Provider status {state}")
+                self.assertEqual(order.estado, state)
 
 
 if __name__ == "__main__":

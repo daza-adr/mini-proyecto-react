@@ -97,6 +97,9 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
           <a className="cart-nav-link" href="#carrito" onClick={() => setIsMenuOpen(false)}>
             Carrito <span aria-label={`${cartCount} productos`}>{cartCount}</span>
           </a>
+          {activeSession?.role === 'Usuario' && (
+            <a href="#mis-pedidos" onClick={() => setIsMenuOpen(false)}>Mis pedidos</a>
+          )}
           <a href="#quienes-somos" onClick={() => setIsMenuOpen(false)}>Quiénes somos</a>
           <a href="#como-comprar" onClick={() => setIsMenuOpen(false)}>Cómo comprar</a>
         </nav>

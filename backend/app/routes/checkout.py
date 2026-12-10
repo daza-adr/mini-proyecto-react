@@ -11,10 +11,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import OrdenPago, Videojuego
+from ..models import OrdenPago, Usuario, Videojuego
 from ..schemas import CheckoutRequest
+from ..security import get_current_user
 
 router = APIRouter(prefix="/checkout", tags=["checkout"])
+
+STATUS_MESSAGES = {
+    "PENDING": "El pago sigue pendiente de confirmación.",
+    "APPROVED": "El pago fue aprobado en Sandbox.",
+    "DECLINED": "El pago fue rechazado por Wompi.",
+    "VOIDED": "El pago fue cancelado o anulado.",
+    "ERROR": "Wompi reportó un error al procesar el pago.",
+}
 
 
 def _sandbox_config() -> tuple[str, str, str]:
@@ -52,7 +61,15 @@ def _integrity_signature(
 def crear_sesion_checkout(
     datos: CheckoutRequest,
     db: Session = Depends(get_db),
+    usuario_id: int = Depends(get_current_user),
 ):
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La cuenta asociada a la sesión ya no existe.",
+        )
+
     public_key, _, integrity_secret = _sandbox_config()
     ids = [item.product_id for item in datos.items]
     products = db.scalars(
@@ -66,10 +83,12 @@ def crear_sesion_checkout(
             detail="Uno o mas videojuegos ya no estan disponibles en el catalogo.",
         )
 
-    total_pesos = sum(
+    subtotal_pesos = sum(
         products_by_id[item.product_id].precio_tienda * item.quantity
         for item in datos.items
     )
+    costos_adicionales_pesos = 0
+    total_pesos = subtotal_pesos + costos_adicionales_pesos
     if total_pesos <= 0:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -85,9 +104,30 @@ def crear_sesion_checkout(
 
     amount_in_cents = total_pesos * 100
     reference = secrets.token_hex(16)
+    order_details = [
+        {
+            "product_id": item.product_id,
+            "name": products_by_id[item.product_id].nombre,
+            "quantity": item.quantity,
+            "unit_price": products_by_id[item.product_id].precio_tienda,
+            "line_total": products_by_id[item.product_id].precio_tienda * item.quantity,
+        }
+        for item in datos.items
+    ]
     order = OrdenPago(
         referencia=reference,
+        usuario_id=usuario.id,
+        estado_pedido="PENDING",
         monto_centavos=amount_in_cents,
+        subtotal_centavos=subtotal_pesos * 100,
+        costos_adicionales_centavos=costos_adicionales_pesos * 100,
+        detalle_pedido=json.dumps(order_details, ensure_ascii=False),
+        nombre_completo=datos.nombre_completo,
+        correo_cliente=usuario.email,
+        telefono_cliente=datos.telefono,
+        direccion_entrega=datos.direccion,
+        ciudad=datos.ciudad,
+        departamento=datos.departamento,
     )
     db.add(order)
     db.commit()
@@ -104,8 +144,13 @@ def crear_sesion_checkout(
         ),
         "redirect_url": f"{frontend_url}/#pago-resultado",
         "environment": "sandbox",
+        "subtotal_pesos": subtotal_pesos,
+        "costos_adicionales_pesos": costos_adicionales_pesos,
         "total_pesos": total_pesos,
-        "email": datos.email,
+        "items": order_details,
+        "email": usuario.email,
+        "nombre_completo": datos.nombre_completo,
+        "telefono": datos.telefono,
     }
 
 
@@ -182,4 +227,9 @@ def verificar_transaccion(
         "amount_in_cents": order.monto_centavos,
         "currency": "COP",
         "status": order.estado,
+        "status_message": (
+            transaction.get("status_message")
+            if isinstance(transaction.get("status_message"), str)
+            else STATUS_MESSAGES[order.estado]
+        ),
     }

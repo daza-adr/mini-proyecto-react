@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
 
 from .database import Base
 
@@ -57,6 +57,27 @@ class OrdenPago(Base):
     __tablename__ = "ordenes_pago"
 
     referencia = Column(String(64), primary_key=True)
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    fecha_creacion = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    estado_pedido = Column(String(20), nullable=False, default="PENDING")
     monto_centavos = Column(Integer, nullable=False)
     estado = Column(String(20), nullable=False, default="PENDING")
     transaccion_wompi_id = Column(String(100), nullable=True, unique=True)
+    subtotal_centavos = Column(Integer, nullable=False, default=0)
+    costos_adicionales_centavos = Column(Integer, nullable=False, default=0)
+    detalle_pedido = Column(Text, nullable=False, default="[]")
+    nombre_completo = Column(String(120), nullable=True)
+    correo_cliente = Column(String(254), nullable=True)
+    telefono_cliente = Column(String(20), nullable=True)
+    direccion_entrega = Column(String(200), nullable=True)
+    ciudad = Column(String(100), nullable=True)
+    departamento = Column(String(100), nullable=True)

@@ -11,10 +11,12 @@ import Products from './components/Products.jsx';
 import ProductDetail from './components/ProductDetail.jsx';
 import Services from './components/Services.jsx';
 import Cart from './components/Cart.jsx';
+import Checkout from './components/Checkout.jsx';
 import PaymentResult from './components/PaymentResult.jsx';
+import MyOrders from './components/MyOrders.jsx';
 import { WHATSAPP_LINK } from './constants/store.js';
 import { DEMO_STOCK, slugifyProductName } from './constants/products.js';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const adminTokenStorageKey = 'adminAccessToken';
 const adminUsernameStorageKey = 'adminUsername';
@@ -196,15 +198,17 @@ export default function App() {
     storage.setItem(userSessionStorageKey, JSON.stringify(session));
     otherStorage.removeItem(userSessionStorageKey);
     setUserSession(session);
-    window.location.hash = '#inicio';
+    const returnTo = new URLSearchParams(window.location.hash.split('?')[1] || '')
+      .get('return');
+    window.location.hash = returnTo === 'checkout' ? '#checkout' : '#inicio';
   }
 
-  function handleUserLogout() {
+  const handleUserLogout = useCallback(() => {
     sessionStorage.removeItem(userSessionStorageKey);
     localStorage.removeItem(userSessionStorageKey);
     setUserSession(null);
     window.location.hash = '#inicio';
-  }
+  }, []);
 
   const activeSession = adminToken
     ? { role: 'Administrador', name: adminUsername || 'Administrador' }
@@ -216,7 +220,7 @@ export default function App() {
       }
       : null;
   const productRouteKey = section.startsWith('#producto/') ? section.slice('#producto/'.length) : '';
-  const isShopPage = ['#productos', '#servicios', '#carrito', '#pago-resultado'].includes(section)
+  const isShopPage = ['#productos', '#servicios', '#carrito', '#checkout', '#pago-resultado', '#mis-pedidos'].includes(section)
     || Boolean(productRouteKey);
   const viewportLocked = !(
     ['#inicio', '#catalogo', '#como-comprar', '#quienes-somos'].includes(section)
@@ -263,8 +267,11 @@ export default function App() {
             onUpdateQuantity={updateCartQuantity}
             onRemoveItem={removeCartItem}
             onClearCart={() => setCart([])}
-            userEmail={userSession?.user?.email || ''}
           />
+        ) : section === '#checkout' ? (
+          <Checkout items={cart} userSession={userSession} />
+        ) : section === '#mis-pedidos' ? (
+          <MyOrders userSession={userSession} onLogout={handleUserLogout} />
         ) : section === '#pago-resultado' ? (
           <PaymentResult transactionId={transactionId} onPaymentApproved={() => setCart([])} />
         ) : productRouteKey ? (

@@ -5,8 +5,18 @@ const statusLabels = {
   APPROVED: 'Pago aprobado en sandbox',
   PENDING: 'Pago pendiente',
   DECLINED: 'Pago rechazado',
-  VOIDED: 'Pago anulado',
+  VOIDED: 'Pago cancelado o anulado',
+  CANCELLED: 'Pago cancelado',
   ERROR: 'No se pudo procesar el pago',
+};
+
+const statusDescriptions = {
+  APPROVED: 'La transacción fue confirmada por Wompi.',
+  PENDING: 'La transacción todavía está en proceso. Puedes volver a consultar su estado.',
+  DECLINED: 'La transacción no fue aprobada. Puedes intentarlo de nuevo con otro método de prueba.',
+  VOIDED: 'La transacción fue cancelada o anulada.',
+  CANCELLED: 'La transacción fue cancelada.',
+  ERROR: 'Ocurrió un error durante el proceso de pago.',
 };
 
 export default function PaymentResult({ transactionId, onPaymentApproved }) {
@@ -40,7 +50,7 @@ export default function PaymentResult({ transactionId, onPaymentApproved }) {
 
   return (
     <section className="shop-page payment-result-page" aria-labelledby="payment-result-title">
-      <p className="section-eyebrow">04 // ESTADO DEL PEDIDO</p>
+      <p className="section-eyebrow">05 // ESTADO DEL PEDIDO</p>
       <h1 id="payment-result-title">Resultado del pago</h1>
       {!transactionId ? (
         <p role="alert">No encontramos el identificador de la transacción en el enlace de retorno de Wompi.</p>
@@ -51,6 +61,7 @@ export default function PaymentResult({ transactionId, onPaymentApproved }) {
           {result && (
             <div className={`payment-status payment-status-${result.status.toLowerCase()}`} role="status">
               <strong>{statusLabels[result.status] || 'Estado de pago recibido'}</strong>
+              <span>{result.status_message || statusDescriptions[result.status] || 'Consulta nuevamente para conocer el estado actualizado.'}</span>
               <span>Referencia: {result.reference}</span>
               <span>ID de transacción: {result.transaction_id}</span>
             </div>

@@ -5,7 +5,12 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.security import authenticate_admin, create_user_token, get_current_admin
+from app.security import (
+    authenticate_admin,
+    create_user_token,
+    get_current_admin,
+    get_current_user,
+)
 
 class AdminSecurityTests(unittest.TestCase):
     def setUp(self):
@@ -49,6 +54,25 @@ class AdminSecurityTests(unittest.TestCase):
 
         with self.assertRaises(HTTPException) as error:
             get_current_admin(credentials)
+
+        self.assertEqual(error.exception.status_code, 401)
+
+    def test_user_token_identifies_only_a_customer_account(self):
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer",
+            credentials=create_user_token(42),
+        )
+
+        self.assertEqual(get_current_user(credentials), 42)
+
+    def test_user_dependency_rejects_admin_token(self):
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer",
+            credentials=authenticate_admin("admin", "a-strong-test-password"),
+        )
+
+        with self.assertRaises(HTTPException) as error:
+            get_current_user(credentials)
 
         self.assertEqual(error.exception.status_code, 401)
 
