@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 import { documentTypeLabels, documentTypes } from '../constants/documents.js';
 
@@ -54,12 +54,70 @@ async function adminRequest(token, path, options = {}) {
   return readResponse(response);
 }
 
+function AdminFormDialog({ title, message, onClose, isLoading, children }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="admin-modal"
+      aria-labelledby="admin-form-dialog-title"
+      aria-modal="true"
+      onCancel={(event) => {
+        if (isLoading) {
+          event.preventDefault();
+        } else {
+          onClose();
+        }
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isLoading) onClose();
+      }}
+    >
+      <div className="admin-modal-heading">
+        <h3 id="admin-form-dialog-title">{title}</h3>
+        <button
+          className="admin-modal-close"
+          type="button"
+          aria-label="Cerrar formulario"
+          onClick={onClose}
+          disabled={isLoading}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <div className="admin-modal-content">
+        {message && (
+          <p
+            className={`form-message ${message.type}`}
+            role={message.type === 'error' ? 'alert' : 'status'}
+          >
+            {message.text}
+          </p>
+        )}
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
 function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
   return (
     <form className="admin-edit-form" onSubmit={onSubmit}>
       <label>
         Nombre
         <input
+          autoFocus
           value={value.nombre}
           onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
           required
@@ -179,6 +237,7 @@ function GameForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
       <label>
         Título
         <input
+          autoFocus
           value={value.nombre}
           onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
           className={inputClass}
@@ -353,11 +412,13 @@ export default function AdminPanel({ token, onLogout }) {
   function closeUserForm() {
     setUserForm(null);
     setEditingUserId(null);
+    setMessage(null);
   }
 
   function closeGameForm() {
     setGameForm(null);
     setEditingGame(null);
+    setMessage(null);
   }
 
   function startCreateUser() {
@@ -612,10 +673,12 @@ export default function AdminPanel({ token, onLogout }) {
             </button>
           </div>
           {userForm && (
-            <div className="mb-5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-              <h3 className="mb-4 text-base font-bold text-[var(--text)]">
-                {editingUserId === null ? 'Crear una cuenta de usuario' : 'Editar cuenta'}
-              </h3>
+            <AdminFormDialog
+              title={editingUserId === null ? 'Crear una cuenta de usuario' : 'Editar cuenta'}
+              message={message}
+              onClose={closeUserForm}
+              isLoading={isLoading}
+            >
               <UserForm
                 value={userForm}
                 onChange={setUserForm}
@@ -624,7 +687,7 @@ export default function AdminPanel({ token, onLogout }) {
                 editing={editingUserId !== null}
                 isLoading={isLoading}
               />
-            </div>
+            </AdminFormDialog>
           )}
           {users.length === 0 && !isLoading ? (
             <p>No hay cuentas registradas.</p>
@@ -696,10 +759,12 @@ export default function AdminPanel({ token, onLogout }) {
             </button>
           </div>
           {gameForm && (
-            <div className="mb-5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-              <h3 className="mb-4 text-base font-bold text-[var(--text)]">
-                {editingGame ? `Editar ${editingGame.nombre}` : 'Añadir un videojuego al catálogo'}
-              </h3>
+            <AdminFormDialog
+              title={editingGame ? `Editar ${editingGame.nombre}` : 'Añadir un videojuego al catálogo'}
+              message={message}
+              onClose={closeGameForm}
+              isLoading={isLoading}
+            >
               <GameForm
                 value={gameForm}
                 onChange={setGameForm}
@@ -708,7 +773,7 @@ export default function AdminPanel({ token, onLogout }) {
                 editing={editingGame}
                 isLoading={isLoading}
               />
-            </div>
+            </AdminFormDialog>
           )}
           {games.length === 0 && !isLoading ? (
             <p>No hay videojuegos en el catálogo.</p>
@@ -765,7 +830,7 @@ export default function AdminPanel({ token, onLogout }) {
         </>
       )}
 
-      {message && (
+      {message && !userForm && !gameForm && (
         <p className={`form-message ${message.type}`} role="status">
           {message.text}
         </p>
