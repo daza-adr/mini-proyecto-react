@@ -1,4 +1,4 @@
-import { STORE_NAME, WHATSAPP_LINK } from '../constants/store.js';
+import { STORE_LOCATION_URL, STORE_NAME, WHATSAPP_LINK } from '../constants/store.js';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 
 export default function Footer() {
@@ -52,7 +52,7 @@ export default function Footer() {
             loading="lazy"
           />
           <a
-            href="https://www.openstreetmap.org/?mlat=6.2480&amp;mlon=-75.5720#map=16/6.2480/-75.5720"
+            href={STORE_LOCATION_URL}
             target="_blank"
             rel="noreferrer"
           >

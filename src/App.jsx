@@ -14,6 +14,7 @@ import Cart from './components/Cart.jsx';
 import Checkout from './components/Checkout.jsx';
 import PaymentResult from './components/PaymentResult.jsx';
 import MyOrders from './components/MyOrders.jsx';
+import ChatBot from './components/ChatBot.jsx';
 import { WHATSAPP_LINK } from './constants/store.js';
 import { DEMO_STOCK, slugifyProductName } from './constants/products.js';
 import { useCallback, useEffect, useState } from 'react';
@@ -293,6 +294,7 @@ export default function App() {
           <path d="M16.04 3A12.9 12.9 0 0 0 5.1 22.24L3.12 29l6.93-1.82A12.96 12.96 0 1 0 16.04 3Zm7.58 18.32c-.32.9-1.86 1.72-2.58 1.82-.66.1-1.49.14-2.41-.16-.56-.17-1.28-.42-2.2-.82-3.87-1.67-6.39-5.55-6.58-5.8-.19-.26-1.57-2.08-1.57-3.97 0-1.89 1-2.82 1.35-3.2.35-.39.77-.48 1.03-.48h.74c.24 0 .55-.09.86.66.32.77 1.09 2.66 1.18 2.86.1.19.16.42.03.68-.13.26-.19.42-.38.65-.19.23-.4.51-.57.68-.19.19-.39.4-.17.78.22.39.97 1.6 2.08 2.59 1.43 1.27 2.63 1.67 3.01 1.86.38.19.61.16.84-.1.22-.26.97-1.13 1.22-1.52.26-.38.51-.32.87-.19.35.13 2.24 1.06 2.63 1.25.38.19.64.29.74.45.09.16.09.93-.23 1.83Z"/>
         </svg>
       </a>
+      <ChatBot userSession={userSession} onLogout={handleUserLogout} />
     </div>
   );
 }
