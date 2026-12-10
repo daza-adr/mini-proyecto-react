@@ -14,6 +14,12 @@ const initialValues = {
   confirmPassword: '',
 };
 
+const registrationSteps = [
+  { label: 'Datos personales', fields: ['nombre', 'apellido', 'tipo_documento', 'numero_documento'] },
+  { label: 'Contacto', fields: ['direccion', 'telefono', 'email'] },
+  { label: 'Seguridad', fields: ['password', 'confirmPassword'] },
+];
+
 function getPasswordRequirements(password) {
   const characterCount = Array.from(password).length;
   const byteCount = new TextEncoder().encode(password).length;
@@ -80,6 +86,7 @@ function validate(values, acceptsDataTreatment) {
 }
 
 export default function RegistrationForm() {
+  const [step, setStep] = useState(0);
   const [values, setValues] = useState(initialValues);
   const [touched, setTouched] = useState({});
   const [acceptsDataTreatment, setAcceptsDataTreatment] = useState(false);
@@ -87,6 +94,7 @@ export default function RegistrationForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const errors = validate(values, acceptsDataTreatment);
   const nombreLength = Array.from(values.nombre.trim()).length;
+  const currentStep = registrationSteps[step];
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -97,6 +105,18 @@ export default function RegistrationForm() {
 
   function handleBlur(event) {
     setTouched((current) => ({ ...current, [event.target.name]: true }));
+  }
+
+  function handleContinue() {
+    const stepFields = step === registrationSteps.length - 1
+      ? [...currentStep.fields, 'dataTreatment']
+      : currentStep.fields;
+    setTouched((current) => ({
+      ...current,
+      ...Object.fromEntries(stepFields.map((name) => [name, true])),
+    }));
+    if (stepFields.some((name) => errors[name])) return;
+    setStep((current) => current + 1);
   }
 
   async function handleSubmit(event) {
@@ -150,6 +170,7 @@ export default function RegistrationForm() {
       setValues(initialValues);
       setTouched({});
       setAcceptsDataTreatment(false);
+      setStep(0);
       setMessage({
         type: 'success',
         text: `Cuenta creada para ${result.email}.`,
@@ -281,8 +302,11 @@ export default function RegistrationForm() {
       <p className="registration-intro">
         Crea tu cuenta para iniciar sesión. Tu contraseña se protegerá antes de guardarse.
       </p>
+      <p className="registration-step-indicator" aria-live="polite">
+        Paso {step + 1} de {registrationSteps.length} · {currentStep.label}
+      </p>
       <form className="registration-form" onSubmit={handleSubmit} noValidate>
-        {fields.map((field) => {
+        {fields.filter((field) => currentStep.fields.includes(field.name)).map((field) => {
           const error = touched[field.name] ? errors[field.name] : null;
           const errorId = `${field.name}-error`;
           const requirementsId = `${field.name}-requirements`;
@@ -339,34 +363,54 @@ export default function RegistrationForm() {
             </div>
           );
         })}
-        <div className="registration-consent">
-          <label htmlFor="data-treatment-consent">
-            <input
-              id="data-treatment-consent"
-              type="checkbox"
-              checked={acceptsDataTreatment}
-              onChange={(event) => {
-                setAcceptsDataTreatment(event.target.checked);
-                setTouched((current) => ({ ...current, dataTreatment: true }));
-                setMessage(null);
-              }}
-              aria-invalid={Boolean(touched.dataTreatment && errors.dataTreatment)}
-              aria-describedby={touched.dataTreatment && errors.dataTreatment ? 'data-treatment-error' : undefined}
-              required
-            />
-            <span>
-              Autorizo a DAZA GameStore a tratar mis datos personales para crear y administrar mi cuenta.
-            </span>
-          </label>
-          {touched.dataTreatment && errors.dataTreatment && (
-            <span className="field-error" id="data-treatment-error">
-              {errors.dataTreatment}
-            </span>
+        {step === registrationSteps.length - 1 && (
+          <div className="registration-consent">
+            <label htmlFor="data-treatment-consent">
+              <input
+                id="data-treatment-consent"
+                type="checkbox"
+                checked={acceptsDataTreatment}
+                onChange={(event) => {
+                  setAcceptsDataTreatment(event.target.checked);
+                  setTouched((current) => ({ ...current, dataTreatment: true }));
+                  setMessage(null);
+                }}
+                aria-invalid={Boolean(touched.dataTreatment && errors.dataTreatment)}
+                aria-describedby={touched.dataTreatment && errors.dataTreatment ? 'data-treatment-error' : undefined}
+                required
+              />
+              <span>
+                Autorizo a DAZA GameStore a tratar mis datos personales para crear y administrar mi cuenta.
+              </span>
+            </label>
+            {touched.dataTreatment && errors.dataTreatment && (
+              <span className="field-error" id="data-treatment-error">
+                {errors.dataTreatment}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="registration-step-actions">
+          {step > 0 && (
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={() => setStep((current) => current - 1)}
+              disabled={isSubmitting}
+            >
+              Atrás
+            </button>
+          )}
+          {step < registrationSteps.length - 1 ? (
+            <button className="registration-submit" type="button" onClick={handleContinue}>
+              Continuar
+            </button>
+          ) : (
+            <button className="registration-submit" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
+            </button>
           )}
         </div>
-        <button className="registration-submit" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
-        </button>
         {message && (
           <p className={`form-message ${message.type}`} role="status">
             {message.text}{message.type === 'success' && <> <a href="#login">Iniciar sesión</a></>}

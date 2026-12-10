@@ -120,115 +120,156 @@ function AdminDialog({
   );
 }
 
-function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
+function UserForm({
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+  editing,
+  isLoading,
+  step,
+  onNext,
+  onBack,
+}) {
+  const formRef = useRef(null);
+
   return (
-    <form className="admin-edit-form" onSubmit={onSubmit}>
-      <label>
-        Nombre
-        <input
-          autoFocus
-          value={value.nombre}
-          onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
-          required
-          minLength="2"
-          maxLength="30"
-        />
-      </label>
-      <label>
-        Apellido
-        <input
-          value={value.apellido}
-          onChange={(event) => onChange((current) => ({ ...current, apellido: event.target.value }))}
-          required={!editing}
-          minLength="2"
-          maxLength="30"
-        />
-      </label>
-      <label>
-        Tipo de documento
-        <select
-          value={value.tipo_documento}
-          onChange={(event) => onChange((current) => ({ ...current, tipo_documento: event.target.value }))}
-          required={!editing}
-        >
-          <option value="">Selecciona un tipo</option>
-          {documentTypes.map((documentType) => (
-            <option key={documentType.value} value={documentType.value}>
-              {documentType.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Número de documento
-        <input
-          value={value.numero_documento}
-          onChange={(event) => onChange((current) => ({ ...current, numero_documento: event.target.value }))}
-          required={!editing}
-          minLength="4"
-          maxLength="30"
-        />
-      </label>
-      <label>
-        Dirección
-        <input
-          value={value.direccion}
-          onChange={(event) => onChange((current) => ({ ...current, direccion: event.target.value }))}
-          required={!editing}
-          minLength="3"
-          maxLength="200"
-        />
-      </label>
-      <label>
-        Teléfono
-        <input
-          type="tel"
-          value={value.telefono}
-          onChange={(event) => onChange((current) => ({ ...current, telefono: event.target.value }))}
-          required={!editing}
-          minLength="7"
-          maxLength="20"
-        />
-      </label>
-      <label>
-        Correo electrónico
-        <input
-          type="email"
-          value={value.email}
-          onChange={(event) => onChange((current) => ({ ...current, email: event.target.value }))}
-          required
-          maxLength="254"
-        />
-      </label>
-      <label>
-        {editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}
-        <input
-          type="password"
-          autoComplete="new-password"
-          value={value.password}
-          onChange={(event) => onChange((current) => ({ ...current, password: event.target.value }))}
-          required={!editing}
-          minLength="8"
-        />
-        <span className="text-xs font-normal text-[var(--text-muted)]">
-          Mínimo 8 caracteres, mayúscula, minúscula y número.
-        </span>
-      </label>
-      <label>
-        Confirmar contraseña
-        <input
-          type="password"
-          autoComplete="new-password"
-          value={value.confirmPassword}
-          onChange={(event) => onChange((current) => ({ ...current, confirmPassword: event.target.value }))}
-          required={!editing || Boolean(value.password)}
-          minLength="8"
-        />
-      </label>
+    <form ref={formRef} className="admin-edit-form" onSubmit={onSubmit}>
+      <p className="admin-form-step" aria-live="polite">
+        Paso {step + 1} de 2 · {step === 0 ? 'Datos personales' : 'Contacto y acceso'}
+      </p>
+      {step === 0 ? (
+        <>
+          <label>
+            Nombre
+            <input
+              autoFocus
+              value={value.nombre}
+              onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
+              required
+              minLength="2"
+              maxLength="30"
+            />
+          </label>
+          <label>
+            Apellido
+            <input
+              value={value.apellido}
+              onChange={(event) => onChange((current) => ({ ...current, apellido: event.target.value }))}
+              required={!editing}
+              minLength="2"
+              maxLength="30"
+            />
+          </label>
+          <label>
+            Tipo de documento
+            <select
+              value={value.tipo_documento}
+              onChange={(event) => onChange((current) => ({ ...current, tipo_documento: event.target.value }))}
+              required={!editing}
+            >
+              <option value="">Selecciona un tipo</option>
+              {documentTypes.map((documentType) => (
+                <option key={documentType.value} value={documentType.value}>
+                  {documentType.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Número de documento
+            <input
+              value={value.numero_documento}
+              onChange={(event) => onChange((current) => ({ ...current, numero_documento: event.target.value }))}
+              required={!editing}
+              minLength="4"
+              maxLength="30"
+            />
+          </label>
+        </>
+      ) : (
+        <>
+          <label>
+            Dirección
+            <input
+              autoFocus
+              value={value.direccion}
+              onChange={(event) => onChange((current) => ({ ...current, direccion: event.target.value }))}
+              required={!editing}
+              minLength="3"
+              maxLength="200"
+            />
+          </label>
+          <label>
+            Teléfono
+            <input
+              type="tel"
+              value={value.telefono}
+              onChange={(event) => onChange((current) => ({ ...current, telefono: event.target.value }))}
+              required={!editing}
+              minLength="7"
+              maxLength="20"
+            />
+          </label>
+          <label>
+            Correo electrónico
+            <input
+              type="email"
+              value={value.email}
+              onChange={(event) => onChange((current) => ({ ...current, email: event.target.value }))}
+              required
+              maxLength="254"
+            />
+          </label>
+          <label>
+            {editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={value.password}
+              onChange={(event) => onChange((current) => ({ ...current, password: event.target.value }))}
+              required={!editing}
+              minLength="8"
+            />
+            <span className="text-xs font-normal text-[var(--text-muted)]">
+              Mínimo 8 caracteres, mayúscula, minúscula y número.
+            </span>
+          </label>
+          <label>
+            Confirmar contraseña
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={value.confirmPassword}
+              onChange={(event) => onChange((current) => ({ ...current, confirmPassword: event.target.value }))}
+              required={!editing || Boolean(value.password)}
+              minLength="8"
+            />
+          </label>
+        </>
+      )}
       <div className="admin-actions">
-        <button className="admin-secondary-button" type="submit" disabled={isLoading}>
-          {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear usuario'}
-        </button>
+        {step > 0 && (
+          <button className="admin-secondary-button" type="button" onClick={onBack} disabled={isLoading}>
+            Atrás
+          </button>
+        )}
+        {step === 0 ? (
+          <button
+            className="admin-secondary-button"
+            type="button"
+            onClick={() => {
+              if (formRef.current?.reportValidity()) onNext();
+            }}
+            disabled={isLoading}
+          >
+            Continuar
+          </button>
+        ) : (
+          <button className="admin-secondary-button" type="submit" disabled={isLoading}>
+            {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear usuario'}
+          </button>
+        )}
         <button className="admin-secondary-button" type="button" onClick={onCancel} disabled={isLoading}>
           Cancelar
         </button>
@@ -237,144 +278,209 @@ function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
   );
 }
 
-function GameForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
+function GameForm({
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+  editing,
+  isLoading,
+  step,
+  onNext,
+  onBack,
+}) {
+  const formRef = useRef(null);
   const inputClass = 'min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-input)] px-2.5 py-2 text-sm text-[var(--text)]';
   const localImageIsUnchanged = editing?.imagen_url.startsWith('asset:');
 
   return (
-    <form className="admin-edit-form" onSubmit={onSubmit}>
-      <label>
-        Título
-        <input
-          autoFocus
-          value={value.nombre}
-          onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
-          className={inputClass}
-          required
-          minLength="2"
-          maxLength="120"
-        />
-      </label>
-      <label>
-        Plataforma
-        <input
-          value={value.plataforma}
-          onChange={(event) => onChange((current) => ({ ...current, plataforma: event.target.value }))}
-          className={inputClass}
-          required
-          maxLength="100"
-          placeholder="PS5"
-        />
-      </label>
-      <label>
-        Género
-        <input
-          value={value.genero}
-          onChange={(event) => onChange((current) => ({ ...current, genero: event.target.value }))}
-          className={inputClass}
-          required
-          maxLength="100"
-        />
-      </label>
-      <label>
-        Año de lanzamiento
-        <input
-          type="number"
-          value={value.anio}
-          onChange={(event) => onChange((current) => ({ ...current, anio: event.target.value }))}
-          className={inputClass}
-          min="1970"
-          max="2100"
-          required
-        />
-      </label>
-      <label className="md:col-span-2">
-        Descripción
-        <textarea
-          value={value.descripcion}
-          onChange={(event) => onChange((current) => ({ ...current, descripcion: event.target.value }))}
-          className={`${inputClass} min-h-24 resize-y`}
-          required
-          maxLength="1200"
-        />
-      </label>
-      <label className="md:col-span-2">
-        URL pública de imagen
-        <input
-          type="url"
-          value={value.imagen_url}
-          onChange={(event) => onChange((current) => ({ ...current, imagen_url: event.target.value }))}
-          className={inputClass}
-          required={!localImageIsUnchanged}
-          placeholder={localImageIsUnchanged ? 'Imagen actual del catálogo; vacío para conservarla' : 'https://...'}
-        />
-        {localImageIsUnchanged && (
-          <span className="text-xs font-normal text-[var(--text-muted)]">
-            Deja este campo vacío para mantener la imagen actual.
-          </span>
-        )}
-      </label>
-      <label>
-        Precio de referencia (COP)
-        <input
-          type="number"
-          value={value.precio_referencia}
-          onChange={(event) => onChange((current) => ({ ...current, precio_referencia: event.target.value }))}
-          className={inputClass}
-          min="1"
-          step="1"
-          required
-        />
-      </label>
-      <label>
-        Precio de tienda (COP)
-        <input
-          type="number"
-          value={value.precio_tienda}
-          onChange={(event) => onChange((current) => ({ ...current, precio_tienda: event.target.value }))}
-          className={inputClass}
-          min="1"
-          step="1"
-          required
-        />
-      </label>
-      <label>
-        Ventas reportadas (opcional)
-        <input
-          value={value.copias}
-          onChange={(event) => onChange((current) => ({ ...current, copias: event.target.value }))}
-          className={inputClass}
-          maxLength="100"
-        />
-      </label>
-      <label>
-        Fecha de ventas (opcional)
-        <input
-          value={value.ventas_fecha}
-          onChange={(event) => onChange((current) => ({ ...current, ventas_fecha: event.target.value }))}
-          className={inputClass}
-          maxLength="120"
-        />
-      </label>
-      <label className="md:col-span-2">
-        Sitio oficial (opcional)
-        <input
-          type="url"
-          value={value.url_oficial}
-          onChange={(event) => onChange((current) => ({ ...current, url_oficial: event.target.value }))}
-          className={inputClass}
-          placeholder="https://..."
-        />
-      </label>
+    <form ref={formRef} className="admin-edit-form" onSubmit={onSubmit}>
+      <p className="admin-form-step" aria-live="polite">
+        Paso {step + 1} de 2 · {step === 0 ? 'Información del juego' : 'Imagen y precios'}
+      </p>
+      {step === 0 ? (
+        <>
+          <label>
+            Título
+            <input
+              autoFocus
+              value={value.nombre}
+              onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
+              className={inputClass}
+              required
+              minLength="2"
+              maxLength="120"
+            />
+          </label>
+          <label>
+            Plataforma
+            <input
+              value={value.plataforma}
+              onChange={(event) => onChange((current) => ({ ...current, plataforma: event.target.value }))}
+              className={inputClass}
+              required
+              maxLength="100"
+              placeholder="PS5"
+            />
+          </label>
+          <label>
+            Género
+            <input
+              value={value.genero}
+              onChange={(event) => onChange((current) => ({ ...current, genero: event.target.value }))}
+              className={inputClass}
+              required
+              maxLength="100"
+            />
+          </label>
+          <label>
+            Año de lanzamiento
+            <input
+              type="number"
+              value={value.anio}
+              onChange={(event) => onChange((current) => ({ ...current, anio: event.target.value }))}
+              className={inputClass}
+              min="1970"
+              max="2100"
+              required
+            />
+          </label>
+          <label className="md:col-span-2">
+            Descripción
+            <textarea
+              value={value.descripcion}
+              onChange={(event) => onChange((current) => ({ ...current, descripcion: event.target.value }))}
+              className={`${inputClass} min-h-24 resize-y`}
+              required
+              maxLength="1200"
+            />
+          </label>
+        </>
+      ) : (
+        <>
+          <label className="md:col-span-2">
+            URL pública de imagen
+            <input
+              type="url"
+              value={value.imagen_url}
+              onChange={(event) => onChange((current) => ({ ...current, imagen_url: event.target.value }))}
+              className={inputClass}
+              required={!localImageIsUnchanged}
+              placeholder={localImageIsUnchanged ? 'Imagen actual del catálogo; vacío para conservarla' : 'https://...'}
+            />
+            {localImageIsUnchanged && (
+              <span className="text-xs font-normal text-[var(--text-muted)]">
+                Deja este campo vacío para mantener la imagen actual.
+              </span>
+            )}
+          </label>
+          <label>
+            Precio de referencia (COP)
+            <input
+              type="number"
+              value={value.precio_referencia}
+              onChange={(event) => onChange((current) => ({ ...current, precio_referencia: event.target.value }))}
+              className={inputClass}
+              min="1"
+              step="1"
+              required
+            />
+          </label>
+          <label>
+            Precio de tienda (COP)
+            <input
+              type="number"
+              value={value.precio_tienda}
+              onChange={(event) => onChange((current) => ({ ...current, precio_tienda: event.target.value }))}
+              className={inputClass}
+              min="1"
+              step="1"
+              required
+            />
+          </label>
+          <label>
+            Ventas reportadas (opcional)
+            <input
+              value={value.copias}
+              onChange={(event) => onChange((current) => ({ ...current, copias: event.target.value }))}
+              className={inputClass}
+              maxLength="100"
+            />
+          </label>
+          <label>
+            Fecha de ventas (opcional)
+            <input
+              value={value.ventas_fecha}
+              onChange={(event) => onChange((current) => ({ ...current, ventas_fecha: event.target.value }))}
+              className={inputClass}
+              maxLength="120"
+            />
+          </label>
+          <label className="md:col-span-2">
+            Sitio oficial (opcional)
+            <input
+              type="url"
+              value={value.url_oficial}
+              onChange={(event) => onChange((current) => ({ ...current, url_oficial: event.target.value }))}
+              className={inputClass}
+              placeholder="https://..."
+            />
+          </label>
+        </>
+      )}
       <div className="admin-actions md:col-span-2">
-        <button className="admin-secondary-button" type="submit" disabled={isLoading}>
-          {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Añadir videojuego'}
-        </button>
+        {step > 0 && (
+          <button className="admin-secondary-button" type="button" onClick={onBack} disabled={isLoading}>
+            Atrás
+          </button>
+        )}
+        {step === 0 ? (
+          <button
+            className="admin-secondary-button"
+            type="button"
+            onClick={() => {
+              if (formRef.current?.reportValidity()) onNext();
+            }}
+            disabled={isLoading}
+          >
+            Continuar
+          </button>
+        ) : (
+          <button className="admin-secondary-button" type="submit" disabled={isLoading}>
+            {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Añadir videojuego'}
+          </button>
+        )}
         <button className="admin-secondary-button" type="button" onClick={onCancel} disabled={isLoading}>
           Cancelar
         </button>
       </div>
     </form>
+  );
+}
+
+function AdminPagination({ page, pageCount, onChange, label }) {
+  if (pageCount <= 1) return null;
+
+  return (
+    <nav className="admin-pagination" aria-label={label}>
+      <button
+        className="admin-secondary-button"
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={page === 0}
+      >
+        Anterior
+      </button>
+      <span aria-live="polite">Página {page + 1} de {pageCount}</span>
+      <button
+        className="admin-secondary-button"
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page === pageCount - 1}
+      >
+        Siguiente
+      </button>
+    </nav>
   );
 }
 
@@ -383,12 +489,23 @@ export default function AdminPanel({ token, onLogout }) {
   const [games, setGames] = useState([]);
   const [activeTab, setActiveTab] = useState('users');
   const [userForm, setUserForm] = useState(null);
+  const [userFormStep, setUserFormStep] = useState(0);
   const [editingUserId, setEditingUserId] = useState(null);
   const [gameForm, setGameForm] = useState(null);
+  const [gameFormStep, setGameFormStep] = useState(0);
   const [editingGame, setEditingGame] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [userPage, setUserPage] = useState(0);
+  const [gamePage, setGamePage] = useState(0);
+  const pageSize = 2;
+  const userPageCount = Math.max(1, Math.ceil(users.length / pageSize));
+  const gamePageCount = Math.max(1, Math.ceil(games.length / pageSize));
+  const currentUserPage = Math.min(userPage, userPageCount - 1);
+  const currentGamePage = Math.min(gamePage, gamePageCount - 1);
+  const visibleUsers = users.slice(currentUserPage * pageSize, (currentUserPage + 1) * pageSize);
+  const visibleGames = games.slice(currentGamePage * pageSize, (currentGamePage + 1) * pageSize);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -421,18 +538,21 @@ export default function AdminPanel({ token, onLogout }) {
 
   function closeUserForm() {
     setUserForm(null);
+    setUserFormStep(0);
     setEditingUserId(null);
     setMessage(null);
   }
 
   function closeGameForm() {
     setGameForm(null);
+    setGameFormStep(0);
     setEditingGame(null);
     setMessage(null);
   }
 
   function startCreateUser() {
     setUserForm({ ...emptyUser });
+    setUserFormStep(0);
     setEditingUserId(null);
     setMessage(null);
   }
@@ -449,12 +569,14 @@ export default function AdminPanel({ token, onLogout }) {
       password: '',
       confirmPassword: '',
     });
+    setUserFormStep(0);
     setEditingUserId(user.id);
     setMessage(null);
   }
 
   function startCreateGame() {
     setGameForm({ ...emptyGame });
+    setGameFormStep(0);
     setEditingGame(null);
     setMessage(null);
   }
@@ -474,6 +596,7 @@ export default function AdminPanel({ token, onLogout }) {
       ventas_fecha: game.ventas_fecha || '',
       url_oficial: game.url_oficial || '',
     });
+    setGameFormStep(0);
     setMessage(null);
   }
 
@@ -527,6 +650,7 @@ export default function AdminPanel({ token, onLogout }) {
           ? current.map((user) => (user.id === result.id ? result : user))
           : [...current, result]
       ));
+      if (!isEditing) setUserPage(Math.floor(users.length / pageSize));
       closeUserForm();
       setMessage({
         type: 'success',
@@ -580,6 +704,7 @@ export default function AdminPanel({ token, onLogout }) {
           ? current.map((game) => (game.id === result.id ? result : game))
           : [...current, result]
       ));
+      if (!isEditing) setGamePage(Math.floor(games.length / pageSize));
       closeGameForm();
       setMessage({
         type: 'success',
@@ -699,60 +824,64 @@ export default function AdminPanel({ token, onLogout }) {
                 onCancel={closeUserForm}
                 editing={editingUserId !== null}
                 isLoading={isLoading}
+                step={userFormStep}
+                onNext={() => setUserFormStep(1)}
+                onBack={() => setUserFormStep(0)}
               />
             </AdminDialog>
           )}
           {users.length === 0 && !isLoading ? (
             <p>No hay cuentas registradas.</p>
           ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table min-w-[1100px]">
-                <thead>
-                  <tr>
-                    <th scope="col">Nombre</th>
-                    <th scope="col">Apellido</th>
-                    <th scope="col">Tipo de documento</th>
-                    <th scope="col">Número de documento</th>
-                    <th scope="col">Dirección</th>
-                    <th scope="col">Teléfono</th>
-                    <th scope="col">Correo electrónico</th>
-                    <th scope="col">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id}>
-                      <td>{user.nombre}</td>
-                      <td>{user.apellido || '—'}</td>
-                      <td>{documentTypeLabels[user.tipo_documento] || '—'}</td>
-                      <td>{user.numero_documento || '—'}</td>
-                      <td>{user.direccion || '—'}</td>
-                      <td>{user.telefono || '—'}</td>
-                      <td>{user.email}</td>
-                      <td>
-                        <div className="admin-actions">
-                          <button
-                            className="admin-secondary-button"
-                            type="button"
-                            onClick={() => startEditUser(user)}
-                            disabled={isLoading}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            className="admin-danger-button"
-                            type="button"
-                            onClick={() => requestUserDeletion(user)}
-                            disabled={isLoading}
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="admin-record-list" aria-label="Usuarios">
+              {visibleUsers.map((user) => (
+                <article className="admin-record admin-user-record" key={user.id}>
+                  <div className="admin-record-heading">
+                    <p>
+                      <strong>{[user.nombre, user.apellido].filter(Boolean).join(' ')}</strong>
+                      <span>{user.email}</span>
+                    </p>
+                    <div className="admin-actions">
+                      <button
+                        className="admin-secondary-button"
+                        type="button"
+                        onClick={() => startEditUser(user)}
+                        disabled={isLoading}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="admin-danger-button"
+                        type="button"
+                        onClick={() => requestUserDeletion(user)}
+                        disabled={isLoading}
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                  <dl className="admin-user-details">
+                    <div>
+                      <dt>Documento</dt>
+                      <dd>{documentTypeLabels[user.tipo_documento] || '—'} · {user.numero_documento || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Teléfono</dt>
+                      <dd>{user.telefono || '—'}</dd>
+                    </div>
+                    <div className="admin-user-address">
+                      <dt>Dirección</dt>
+                      <dd>{user.direccion || '—'}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ))}
+              <AdminPagination
+                page={currentUserPage}
+                pageCount={userPageCount}
+                onChange={setUserPage}
+                label="Páginas de usuarios"
+              />
             </div>
           )}
         </>
@@ -785,59 +914,58 @@ export default function AdminPanel({ token, onLogout }) {
                 onCancel={closeGameForm}
                 editing={editingGame}
                 isLoading={isLoading}
+                step={gameFormStep}
+                onNext={() => setGameFormStep(1)}
+                onBack={() => setGameFormStep(0)}
               />
             </AdminDialog>
           )}
           {games.length === 0 && !isLoading ? (
             <p>No hay videojuegos en el catálogo.</p>
           ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table min-w-[760px]">
-                <thead>
-                  <tr>
-                    <th scope="col">Juego</th>
-                    <th scope="col">Plataforma</th>
-                    <th scope="col">Precio de tienda</th>
-                    <th scope="col">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {games.map((game) => (
-                    <tr key={game.id}>
-                      <td>
-                        <strong className="text-[var(--text)]">{game.nombre}</strong>
-                        <span className="block text-xs text-[var(--text-muted)]">{game.genero} · {game.anio}</span>
-                      </td>
-                      <td>{game.plataforma}</td>
-                      <td>{new Intl.NumberFormat('es-CO', {
-                        style: 'currency',
-                        currency: 'COP',
-                        maximumFractionDigits: 0,
-                      }).format(game.precio_tienda)}</td>
-                      <td>
-                        <div className="admin-actions">
-                          <button
-                            className="admin-secondary-button"
-                            type="button"
-                            onClick={() => startEditGame(game)}
-                            disabled={isLoading}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            className="admin-danger-button"
-                            type="button"
-                            onClick={() => requestGameDeletion(game)}
-                            disabled={isLoading}
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="admin-record-list" aria-label="Videojuegos">
+              {visibleGames.map((game) => (
+                <article className="admin-record admin-game-record" key={game.id}>
+                  <div className="admin-record-heading">
+                    <p>
+                      <strong>{game.nombre}</strong>
+                      <span>{game.genero} · {game.anio}</span>
+                    </p>
+                    <div className="admin-actions">
+                      <button
+                        className="admin-secondary-button"
+                        type="button"
+                        onClick={() => startEditGame(game)}
+                        disabled={isLoading}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="admin-danger-button"
+                        type="button"
+                        onClick={() => requestGameDeletion(game)}
+                        disabled={isLoading}
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                  <div className="admin-game-details">
+                    <span>{game.plataforma}</span>
+                    <strong>{new Intl.NumberFormat('es-CO', {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(game.precio_tienda)}</strong>
+                  </div>
+                </article>
+              ))}
+              <AdminPagination
+                page={currentGamePage}
+                pageCount={gamePageCount}
+                onChange={setGamePage}
+                label="Páginas de videojuegos"
+              />
             </div>
           )}
         </>

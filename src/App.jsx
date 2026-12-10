@@ -150,9 +150,10 @@ export default function App() {
         detail: userSession.user.email,
       }
       : null;
+  const viewportLocked = !['#inicio', '#catalogo', '#como-comprar', '#quienes-somos'].includes(section);
 
   return (
-    <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}`}>
+    <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}${viewportLocked ? ' viewport-locked' : ''}`}>
       <Header
         activeSession={activeSession}
         onLogout={adminToken ? handleAdminLogout : handleUserLogout}
@@ -184,7 +185,7 @@ export default function App() {
       </main>
       <Footer />
       <a
-        className="fixed z-[50] right-4 bottom-4 grid size-[58px] place-items-center rounded-full border-2 border-white/25 bg-[#25d366] fill-[#07140b] shadow-[0_10px_28px_rgba(37,211,102,.32),0_6px_18px_rgba(0,0,0,.28)] transition duration-160 hover:-translate-y-1 hover:scale-[1.03] hover:bg-[#45e37e] md:right-6 md:bottom-6"
+        className={`fixed z-[50] right-4 bottom-4 grid size-[58px] place-items-center rounded-full border-2 border-white/25 bg-[#25d366] fill-[#07140b] shadow-[0_10px_28px_rgba(37,211,102,.32),0_6px_18px_rgba(0,0,0,.28)] transition duration-160 hover:-translate-y-1 hover:scale-[1.03] hover:bg-[#45e37e] md:right-6 md:bottom-6${viewportLocked ? ' viewport-locked-whatsapp' : ''}`}
         href={WHATSAPP_LINK}
         target="_blank"
         rel="noreferrer"
