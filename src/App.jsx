@@ -7,14 +7,22 @@ import AdminPanel from './components/AdminPanel.jsx';
 import UserLogin from './components/UserLogin.jsx';
 import QuienesSomos from './components/QuienesSomos.jsx';
 import PasswordRecovery from './components/PasswordRecovery.jsx';
+import Products from './components/Products.jsx';
+import ProductDetail from './components/ProductDetail.jsx';
+import Services from './components/Services.jsx';
+import Cart from './components/Cart.jsx';
+import PaymentResult from './components/PaymentResult.jsx';
 import { WHATSAPP_LINK } from './constants/store.js';
+import { DEMO_STOCK, slugifyProductName } from './constants/products.js';
 import { useEffect, useState } from 'react';
 
 const adminTokenStorageKey = 'adminAccessToken';
 const adminUsernameStorageKey = 'adminUsername';
 const userSessionStorageKey = 'userSession';
+const cartStorageKey = 'dazaStoreCart';
 
 function getSectionFromHash() {
+  if (new URLSearchParams(window.location.search).has('id')) return '#pago-resultado';
   const hash = window.location.hash || '#inicio';
   return hash.split('?')[0];
 }
@@ -77,6 +85,63 @@ export default function App() {
     }
   });
   const [section, setSection] = useState(getSectionFromHash);
+  const [cart, setCart] = useState(() => {
+    try {
+      const savedCart = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
+      if (!Array.isArray(savedCart)) return [];
+      return savedCart.filter((item) => (
+        typeof item?.cartKey === 'string'
+        && typeof item?.name === 'string'
+        && typeof item?.image === 'string'
+        && Number.isFinite(item?.price)
+        && item.price > 0
+        && Number.isInteger(item?.quantity)
+        && item.quantity >= 1
+        && item.quantity <= DEMO_STOCK
+      ));
+    } catch {
+      localStorage.removeItem(cartStorageKey);
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem(cartStorageKey, JSON.stringify(cart));
+  }, [cart]);
+
+  function addToCart(product, requestedQuantity = 1) {
+    const cartKey = String(product.id || slugifyProductName(product.name));
+    const quantity = Math.min(Math.max(1, requestedQuantity), DEMO_STOCK);
+    setCart((currentCart) => {
+      const existing = currentCart.find((item) => item.cartKey === cartKey);
+      if (existing) {
+        return currentCart.map((item) => (
+          item.cartKey === cartKey
+            ? { ...item, quantity: Math.min(DEMO_STOCK, item.quantity + quantity) }
+            : item
+        ));
+      }
+      return [...currentCart, {
+        cartKey,
+        productId: Number.isInteger(product.id) ? product.id : null,
+        name: product.name,
+        image: product.image,
+        price: product.storePrice,
+        quantity,
+      }];
+    });
+  }
+
+  function updateCartQuantity(cartKey, quantity) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > DEMO_STOCK) return;
+    setCart((currentCart) => currentCart.map((item) => (
+      item.cartKey === cartKey ? { ...item, quantity } : item
+    )));
+  }
+
+  function removeCartItem(cartKey) {
+    setCart((currentCart) => currentCart.filter((item) => item.cartKey !== cartKey));
+  }
 
   useEffect(() => {
     const handleHashChange = () => setSection(getSectionFromHash());
@@ -150,13 +215,22 @@ export default function App() {
         detail: userSession.user.email,
       }
       : null;
-  const viewportLocked = !['#inicio', '#catalogo', '#como-comprar', '#quienes-somos'].includes(section);
+  const productRouteKey = section.startsWith('#producto/') ? section.slice('#producto/'.length) : '';
+  const isShopPage = ['#productos', '#servicios', '#carrito', '#pago-resultado'].includes(section)
+    || Boolean(productRouteKey);
+  const viewportLocked = !(
+    ['#inicio', '#catalogo', '#como-comprar', '#quienes-somos'].includes(section)
+    || isShopPage
+  );
+  const hashQuery = window.location.hash.split('?')[1] || window.location.search.slice(1);
+  const transactionId = new URLSearchParams(hashQuery).get('id') || '';
 
   return (
     <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}${viewportLocked ? ' viewport-locked' : ''}`}>
       <Header
         activeSession={activeSession}
         onLogout={adminToken ? handleAdminLogout : handleUserLogout}
+        cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
       />
       <main id="contenido">
         {section === '#registro' ? (
@@ -179,6 +253,22 @@ export default function App() {
             />
         ) : section === '#quienes-somos' ? (
           <QuienesSomos />
+        ) : section === '#productos' ? (
+          <Products onAddToCart={addToCart} />
+        ) : section === '#servicios' ? (
+          <Services />
+        ) : section === '#carrito' ? (
+          <Cart
+            items={cart}
+            onUpdateQuantity={updateCartQuantity}
+            onRemoveItem={removeCartItem}
+            onClearCart={() => setCart([])}
+            userEmail={userSession?.user?.email || ''}
+          />
+        ) : section === '#pago-resultado' ? (
+          <PaymentResult transactionId={transactionId} onPaymentApproved={() => setCart([])} />
+        ) : productRouteKey ? (
+          <ProductDetail productKey={productRouteKey} onAddToCart={addToCart} />
         ) : (
           <Videojuegos />
         )}

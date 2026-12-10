@@ -120,53 +120,44 @@ function AdminDialog({
   );
 }
 
-function UserForm({
-  value,
-  onChange,
-  onSubmit,
-  onCancel,
-  editing,
-  isLoading,
-  step,
-  onNext,
-  onBack,
-}) {
-  const formRef = useRef(null);
+function UserForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
+  const fields = [
+    { name: 'nombre', label: 'Nombre', type: 'text', autoComplete: 'given-name', required: true, minLength: 2, maxLength: 30 },
+    { name: 'apellido', label: 'Apellido', type: 'text', autoComplete: 'family-name', required: !editing, minLength: 2, maxLength: 30 },
+    { name: 'tipo_documento', label: 'Tipo de documento', type: 'select', required: !editing },
+    { name: 'numero_documento', label: 'Número de documento', type: 'text', required: !editing, minLength: 4, maxLength: 30 },
+    { name: 'direccion', label: 'Dirección', type: 'text', autoComplete: 'street-address', required: !editing, minLength: 3, maxLength: 200 },
+    { name: 'telefono', label: 'Teléfono', type: 'tel', autoComplete: 'tel', required: !editing, minLength: 7, maxLength: 20 },
+    { name: 'email', label: 'Correo electrónico', type: 'email', autoComplete: 'email', required: true, maxLength: 254 },
+    {
+      name: 'password',
+      label: editing ? 'Nueva contraseña (opcional)' : 'Contraseña',
+      type: 'password',
+      autoComplete: 'new-password',
+      required: !editing,
+      minLength: 8,
+      help: 'Mínimo 8 caracteres, mayúscula, minúscula y número.',
+    },
+    {
+      name: 'confirmPassword',
+      label: 'Confirmar contraseña',
+      type: 'password',
+      autoComplete: 'new-password',
+      required: !editing || Boolean(value.password),
+      minLength: 8,
+    },
+  ];
 
   return (
-    <form ref={formRef} className="admin-edit-form" onSubmit={onSubmit}>
-      <p className="admin-form-step" aria-live="polite">
-        Paso {step + 1} de 2 · {step === 0 ? 'Datos personales' : 'Contacto y acceso'}
-      </p>
-      {step === 0 ? (
-        <>
-          <label>
-            Nombre
-            <input
-              autoFocus
-              value={value.nombre}
-              onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
-              required
-              minLength="2"
-              maxLength="30"
-            />
-          </label>
-          <label>
-            Apellido
-            <input
-              value={value.apellido}
-              onChange={(event) => onChange((current) => ({ ...current, apellido: event.target.value }))}
-              required={!editing}
-              minLength="2"
-              maxLength="30"
-            />
-          </label>
-          <label>
-            Tipo de documento
+    <form className="admin-edit-form" onSubmit={onSubmit}>
+      {fields.map((field) => (
+        <label key={field.name}>
+          {field.label}
+          {field.type === 'select' ? (
             <select
-              value={value.tipo_documento}
-              onChange={(event) => onChange((current) => ({ ...current, tipo_documento: event.target.value }))}
-              required={!editing}
+              value={value[field.name]}
+              onChange={(event) => onChange((current) => ({ ...current, [field.name]: event.target.value }))}
+              required={field.required}
             >
               <option value="">Selecciona un tipo</option>
               {documentTypes.map((documentType) => (
@@ -175,101 +166,27 @@ function UserForm({
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Número de documento
+          ) : (
             <input
-              value={value.numero_documento}
-              onChange={(event) => onChange((current) => ({ ...current, numero_documento: event.target.value }))}
-              required={!editing}
-              minLength="4"
-              maxLength="30"
+              autoFocus={field.name === 'nombre'}
+              type={field.type}
+              autoComplete={field.autoComplete}
+              value={value[field.name]}
+              onChange={(event) => onChange((current) => ({ ...current, [field.name]: event.target.value }))}
+              required={field.required}
+              minLength={field.minLength}
+              maxLength={field.maxLength}
             />
-          </label>
-        </>
-      ) : (
-        <>
-          <label>
-            Dirección
-            <input
-              autoFocus
-              value={value.direccion}
-              onChange={(event) => onChange((current) => ({ ...current, direccion: event.target.value }))}
-              required={!editing}
-              minLength="3"
-              maxLength="200"
-            />
-          </label>
-          <label>
-            Teléfono
-            <input
-              type="tel"
-              value={value.telefono}
-              onChange={(event) => onChange((current) => ({ ...current, telefono: event.target.value }))}
-              required={!editing}
-              minLength="7"
-              maxLength="20"
-            />
-          </label>
-          <label>
-            Correo electrónico
-            <input
-              type="email"
-              value={value.email}
-              onChange={(event) => onChange((current) => ({ ...current, email: event.target.value }))}
-              required
-              maxLength="254"
-            />
-          </label>
-          <label>
-            {editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={value.password}
-              onChange={(event) => onChange((current) => ({ ...current, password: event.target.value }))}
-              required={!editing}
-              minLength="8"
-            />
-            <span className="text-xs font-normal text-[var(--text-muted)]">
-              Mínimo 8 caracteres, mayúscula, minúscula y número.
-            </span>
-          </label>
-          <label>
-            Confirmar contraseña
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={value.confirmPassword}
-              onChange={(event) => onChange((current) => ({ ...current, confirmPassword: event.target.value }))}
-              required={!editing || Boolean(value.password)}
-              minLength="8"
-            />
-          </label>
-        </>
-      )}
+          )}
+          {field.help && (
+            <span className="text-xs font-normal text-[var(--text-muted)]">{field.help}</span>
+          )}
+        </label>
+      ))}
       <div className="admin-actions">
-        {step > 0 && (
-          <button className="admin-secondary-button" type="button" onClick={onBack} disabled={isLoading}>
-            Atrás
-          </button>
-        )}
-        {step === 0 ? (
-          <button
-            className="admin-secondary-button"
-            type="button"
-            onClick={() => {
-              if (formRef.current?.reportValidity()) onNext();
-            }}
-            disabled={isLoading}
-          >
-            Continuar
-          </button>
-        ) : (
-          <button className="admin-secondary-button" type="submit" disabled={isLoading}>
-            {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear usuario'}
-          </button>
-        )}
+        <button className="admin-secondary-button" type="submit" disabled={isLoading}>
+          {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear usuario'}
+        </button>
         <button className="admin-secondary-button" type="button" onClick={onCancel} disabled={isLoading}>
           Cancelar
         </button>
@@ -278,178 +195,69 @@ function UserForm({
   );
 }
 
-function GameForm({
-  value,
-  onChange,
-  onSubmit,
-  onCancel,
-  editing,
-  isLoading,
-  step,
-  onNext,
-  onBack,
-}) {
-  const formRef = useRef(null);
+function GameForm({ value, onChange, onSubmit, onCancel, editing, isLoading }) {
   const inputClass = 'min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-input)] px-2.5 py-2 text-sm text-[var(--text)]';
   const localImageIsUnchanged = editing?.imagen_url.startsWith('asset:');
+  const fields = [
+    { name: 'nombre', label: 'Título', type: 'text', required: true, minLength: 2, maxLength: 120 },
+    { name: 'plataforma', label: 'Plataforma', type: 'text', required: true, maxLength: 100, placeholder: 'PS5' },
+    { name: 'genero', label: 'Género', type: 'text', required: true, maxLength: 100 },
+    { name: 'anio', label: 'Año de lanzamiento', type: 'number', required: true, min: 1970, max: 2100 },
+    { name: 'descripcion', label: 'Descripción', type: 'textarea', required: true, maxLength: 1200, wide: true },
+    {
+      name: 'imagen_url',
+      label: 'URL pública de imagen',
+      type: 'url',
+      required: !localImageIsUnchanged,
+      placeholder: localImageIsUnchanged ? 'Imagen actual del catálogo; vacío para conservarla' : 'https://...',
+      wide: true,
+      help: localImageIsUnchanged ? 'Deja este campo vacío para mantener la imagen actual.' : '',
+    },
+    { name: 'precio_referencia', label: 'Precio de referencia (COP)', type: 'number', required: true, min: 1, step: 1 },
+    { name: 'precio_tienda', label: 'Precio de tienda (COP)', type: 'number', required: true, min: 1, step: 1 },
+    { name: 'copias', label: 'Ventas reportadas (opcional)', type: 'text', maxLength: 100 },
+    { name: 'ventas_fecha', label: 'Fecha de ventas (opcional)', type: 'text', maxLength: 120 },
+    { name: 'url_oficial', label: 'Sitio oficial (opcional)', type: 'url', placeholder: 'https://...', wide: true },
+  ];
 
   return (
-    <form ref={formRef} className="admin-edit-form" onSubmit={onSubmit}>
-      <p className="admin-form-step" aria-live="polite">
-        Paso {step + 1} de 2 · {step === 0 ? 'Información del juego' : 'Imagen y precios'}
-      </p>
-      {step === 0 ? (
-        <>
-          <label>
-            Título
-            <input
-              autoFocus
-              value={value.nombre}
-              onChange={(event) => onChange((current) => ({ ...current, nombre: event.target.value }))}
-              className={inputClass}
-              required
-              minLength="2"
-              maxLength="120"
-            />
-          </label>
-          <label>
-            Plataforma
-            <input
-              value={value.plataforma}
-              onChange={(event) => onChange((current) => ({ ...current, plataforma: event.target.value }))}
-              className={inputClass}
-              required
-              maxLength="100"
-              placeholder="PS5"
-            />
-          </label>
-          <label>
-            Género
-            <input
-              value={value.genero}
-              onChange={(event) => onChange((current) => ({ ...current, genero: event.target.value }))}
-              className={inputClass}
-              required
-              maxLength="100"
-            />
-          </label>
-          <label>
-            Año de lanzamiento
-            <input
-              type="number"
-              value={value.anio}
-              onChange={(event) => onChange((current) => ({ ...current, anio: event.target.value }))}
-              className={inputClass}
-              min="1970"
-              max="2100"
-              required
-            />
-          </label>
-          <label className="md:col-span-2">
-            Descripción
+    <form className="admin-edit-form" onSubmit={onSubmit}>
+      {fields.map((field) => (
+        <label className={field.wide ? 'md:col-span-2' : undefined} key={field.name}>
+          {field.label}
+          {field.type === 'textarea' ? (
             <textarea
-              value={value.descripcion}
-              onChange={(event) => onChange((current) => ({ ...current, descripcion: event.target.value }))}
+              autoFocus={field.name === 'nombre'}
+              value={value[field.name]}
+              onChange={(event) => onChange((current) => ({ ...current, [field.name]: event.target.value }))}
               className={`${inputClass} min-h-24 resize-y`}
-              required
-              maxLength="1200"
+              required={field.required}
+              maxLength={field.maxLength}
             />
-          </label>
-        </>
-      ) : (
-        <>
-          <label className="md:col-span-2">
-            URL pública de imagen
+          ) : (
             <input
-              type="url"
-              value={value.imagen_url}
-              onChange={(event) => onChange((current) => ({ ...current, imagen_url: event.target.value }))}
+              autoFocus={field.name === 'nombre'}
+              type={field.type}
+              value={value[field.name]}
+              onChange={(event) => onChange((current) => ({ ...current, [field.name]: event.target.value }))}
               className={inputClass}
-              required={!localImageIsUnchanged}
-              placeholder={localImageIsUnchanged ? 'Imagen actual del catálogo; vacío para conservarla' : 'https://...'}
+              required={field.required}
+              min={field.min}
+              max={field.max}
+              step={field.step}
+              maxLength={field.maxLength}
+              placeholder={field.placeholder}
             />
-            {localImageIsUnchanged && (
-              <span className="text-xs font-normal text-[var(--text-muted)]">
-                Deja este campo vacío para mantener la imagen actual.
-              </span>
-            )}
-          </label>
-          <label>
-            Precio de referencia (COP)
-            <input
-              type="number"
-              value={value.precio_referencia}
-              onChange={(event) => onChange((current) => ({ ...current, precio_referencia: event.target.value }))}
-              className={inputClass}
-              min="1"
-              step="1"
-              required
-            />
-          </label>
-          <label>
-            Precio de tienda (COP)
-            <input
-              type="number"
-              value={value.precio_tienda}
-              onChange={(event) => onChange((current) => ({ ...current, precio_tienda: event.target.value }))}
-              className={inputClass}
-              min="1"
-              step="1"
-              required
-            />
-          </label>
-          <label>
-            Ventas reportadas (opcional)
-            <input
-              value={value.copias}
-              onChange={(event) => onChange((current) => ({ ...current, copias: event.target.value }))}
-              className={inputClass}
-              maxLength="100"
-            />
-          </label>
-          <label>
-            Fecha de ventas (opcional)
-            <input
-              value={value.ventas_fecha}
-              onChange={(event) => onChange((current) => ({ ...current, ventas_fecha: event.target.value }))}
-              className={inputClass}
-              maxLength="120"
-            />
-          </label>
-          <label className="md:col-span-2">
-            Sitio oficial (opcional)
-            <input
-              type="url"
-              value={value.url_oficial}
-              onChange={(event) => onChange((current) => ({ ...current, url_oficial: event.target.value }))}
-              className={inputClass}
-              placeholder="https://..."
-            />
-          </label>
-        </>
-      )}
+          )}
+          {field.help && (
+            <span className="text-xs font-normal text-[var(--text-muted)]">{field.help}</span>
+          )}
+        </label>
+      ))}
       <div className="admin-actions md:col-span-2">
-        {step > 0 && (
-          <button className="admin-secondary-button" type="button" onClick={onBack} disabled={isLoading}>
-            Atrás
-          </button>
-        )}
-        {step === 0 ? (
-          <button
-            className="admin-secondary-button"
-            type="button"
-            onClick={() => {
-              if (formRef.current?.reportValidity()) onNext();
-            }}
-            disabled={isLoading}
-          >
-            Continuar
-          </button>
-        ) : (
-          <button className="admin-secondary-button" type="submit" disabled={isLoading}>
-            {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Añadir videojuego'}
-          </button>
-        )}
+        <button className="admin-secondary-button" type="submit" disabled={isLoading}>
+          {isLoading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Añadir videojuego'}
+        </button>
         <button className="admin-secondary-button" type="button" onClick={onCancel} disabled={isLoading}>
           Cancelar
         </button>
@@ -489,10 +297,8 @@ export default function AdminPanel({ token, onLogout }) {
   const [games, setGames] = useState([]);
   const [activeTab, setActiveTab] = useState('users');
   const [userForm, setUserForm] = useState(null);
-  const [userFormStep, setUserFormStep] = useState(0);
   const [editingUserId, setEditingUserId] = useState(null);
   const [gameForm, setGameForm] = useState(null);
-  const [gameFormStep, setGameFormStep] = useState(0);
   const [editingGame, setEditingGame] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [message, setMessage] = useState(null);
@@ -538,21 +344,18 @@ export default function AdminPanel({ token, onLogout }) {
 
   function closeUserForm() {
     setUserForm(null);
-    setUserFormStep(0);
     setEditingUserId(null);
     setMessage(null);
   }
 
   function closeGameForm() {
     setGameForm(null);
-    setGameFormStep(0);
     setEditingGame(null);
     setMessage(null);
   }
 
   function startCreateUser() {
     setUserForm({ ...emptyUser });
-    setUserFormStep(0);
     setEditingUserId(null);
     setMessage(null);
   }
@@ -569,14 +372,12 @@ export default function AdminPanel({ token, onLogout }) {
       password: '',
       confirmPassword: '',
     });
-    setUserFormStep(0);
     setEditingUserId(user.id);
     setMessage(null);
   }
 
   function startCreateGame() {
     setGameForm({ ...emptyGame });
-    setGameFormStep(0);
     setEditingGame(null);
     setMessage(null);
   }
@@ -596,7 +397,6 @@ export default function AdminPanel({ token, onLogout }) {
       ventas_fecha: game.ventas_fecha || '',
       url_oficial: game.url_oficial || '',
     });
-    setGameFormStep(0);
     setMessage(null);
   }
 
@@ -824,9 +624,6 @@ export default function AdminPanel({ token, onLogout }) {
                 onCancel={closeUserForm}
                 editing={editingUserId !== null}
                 isLoading={isLoading}
-                step={userFormStep}
-                onNext={() => setUserFormStep(1)}
-                onBack={() => setUserFormStep(0)}
               />
             </AdminDialog>
           )}
@@ -914,9 +711,6 @@ export default function AdminPanel({ token, onLogout }) {
                 onCancel={closeGameForm}
                 editing={editingGame}
                 isLoading={isLoading}
-                step={gameFormStep}
-                onNext={() => setGameFormStep(1)}
-                onBack={() => setGameFormStep(0)}
               />
             </AdminDialog>
           )}

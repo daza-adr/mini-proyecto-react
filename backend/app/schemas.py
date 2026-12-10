@@ -243,3 +243,25 @@ class VideojuegoResponse(BaseModel):
     copias: str | None
     ventas_fecha: str | None
     url_oficial: str | None
+
+
+class CheckoutItem(BaseModel):
+    product_id: int = Field(gt=0)
+    quantity: int = Field(ge=1, le=5)
+
+
+class CheckoutRequest(BaseModel):
+    email: EmailStr
+    items: list[CheckoutItem] = Field(min_length=1, max_length=20)
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @model_validator(mode="after")
+    def productos_unicos(self):
+        ids = [item.product_id for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("No repitas un videojuego en el carrito.")
+        return self

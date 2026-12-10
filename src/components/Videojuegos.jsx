@@ -203,28 +203,31 @@ export default function Videojuegos() {
         <div className="buy-steps">
           <article>
             <span>01</span>
-            <h3>Elige tu juego</h3>
-            <p>Revisa la información y el precio de ejemplo en el catálogo.</p>
+            <h3>Explora productos</h3>
+            <p>Busca juegos, filtra por categoría y consulta cada detalle.</p>
           </article>
           <article>
             <span>02</span>
-            <h3>Escríbenos</h3>
-            <p>Consulta disponibilidad y precio final directamente por WhatsApp.</p>
+            <h3>Arma tu carrito</h3>
+            <p>Selecciona los productos y las cantidades que quieres probar.</p>
           </article>
           <article>
             <span>03</span>
-            <h3>Confirma tu pedido</h3>
-            <p>El equipo te indicará la forma de pago y entrega antes de confirmar.</p>
+            <h3>Prueba el checkout</h3>
+            <p>La integración de Wompi está en sandbox: no procesa compras reales.</p>
           </article>
         </div>
-        <a
-          className="store-whatsapp-button"
-          href={createWhatsAppLink('Hola, DAZA GameStore. Quiero información sobre el catálogo de juegos PS5.')}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Hablar con DAZA GameStore <span aria-hidden="true">↗</span>
-        </a>
+        <div className="info-hero-actions">
+          <a className="store-whatsapp-button" href="#productos">Ir a productos</a>
+          <a
+            className="store-whatsapp-button"
+            href={createWhatsAppLink('Hola, DAZA GameStore. Quiero información sobre el catálogo de juegos PS5.')}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Consultar por WhatsApp <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </section>
     </div>
   );

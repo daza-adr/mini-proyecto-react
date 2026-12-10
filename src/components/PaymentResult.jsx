@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { apiUrl } from '../hooks/useVideojuegos.js';
+
+const statusLabels = {
+  APPROVED: 'Pago aprobado en sandbox',
+  PENDING: 'Pago pendiente',
+  DECLINED: 'Pago rechazado',
+  VOIDED: 'Pago anulado',
+  ERROR: 'No se pudo procesar el pago',
+};
+
+export default function PaymentResult({ transactionId, onPaymentApproved }) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  async function checkStatus() {
+    setIsLoading(true);
+    setError('');
+    try {
+      const response = await fetch(
+        `${apiUrl}/checkout/transactions/${encodeURIComponent(transactionId)}`,
+      );
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof body.detail === 'string' ? body.detail : 'No se pudo verificar el pago.');
+      }
+      setResult(body);
+      if (body.status === 'APPROVED') onPaymentApproved();
+    } catch (requestError) {
+      setError(requestError.message || 'No se pudo verificar el estado del pago.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    checkStatus();
+  }, [transactionId]);
+
+  return (
+    <section className="shop-page payment-result-page" aria-labelledby="payment-result-title">
+      <p className="section-eyebrow">04 // ESTADO DEL PEDIDO</p>
+      <h1 id="payment-result-title">Resultado del pago</h1>
+      {!transactionId ? (
+        <p role="alert">No encontramos el identificador de la transacción en el enlace de retorno de Wompi.</p>
+      ) : (
+        <>
+          {isLoading && <p role="status">Consultando el estado directamente con el servidor de Wompi…</p>}
+          {error && <p className="form-message" role="alert">{error}</p>}
+          {result && (
+            <div className={`payment-status payment-status-${result.status.toLowerCase()}`} role="status">
+              <strong>{statusLabels[result.status] || 'Estado de pago recibido'}</strong>
+              <span>Referencia: {result.reference}</span>
+              <span>ID de transacción: {result.transaction_id}</span>
+            </div>
+          )}
+          <button className="store-secondary-button" type="button" onClick={checkStatus} disabled={isLoading}>
+            Consultar estado nuevamente
+          </button>
+        </>
+      )}
+      <p className="shop-disclaimer">Esta integración está limitada a transacciones de demostración en sandbox.</p>
+      <a className="store-primary-button" href="#productos">Volver a productos</a>
+    </section>
+  );
+}

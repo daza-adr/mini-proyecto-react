@@ -7,6 +7,7 @@ from sqlalchemy import text
 from . import models
 from .database import Base, SessionLocal, engine
 from .routes.admin import router as admin_router
+from .routes.checkout import router as checkout_router
 from .routes.usuarios import router as usuarios_router
 from .routes.videojuegos import router as videojuegos_router
 from .seed import seed_videojuegos
@@ -32,6 +33,7 @@ app.add_middleware(
 
 app.include_router(usuarios_router)
 app.include_router(admin_router)
+app.include_router(checkout_router)
 app.include_router(videojuegos_router)
 
 

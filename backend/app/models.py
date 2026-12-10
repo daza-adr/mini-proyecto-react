@@ -51,3 +51,12 @@ class EstadoCatalogo(Base):
     __tablename__ = "estado_catalogo"
 
     id = Column(Integer, primary_key=True)
+
+
+class OrdenPago(Base):
+    __tablename__ = "ordenes_pago"
+
+    referencia = Column(String(64), primary_key=True)
+    monto_centavos = Column(Integer, nullable=False)
+    estado = Column(String(20), nullable=False, default="PENDING")
+    transaccion_wompi_id = Column(String(100), nullable=True, unique=True)

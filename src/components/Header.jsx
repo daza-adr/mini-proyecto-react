@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { STORE_NAME, WHATSAPP_LINK } from '../constants/store.js';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 
-export default function Header({ activeSession, onLogout }) {
+export default function Header({ activeSession, onLogout, cartCount = 0 }) {
   const isAdmin = activeSession?.role === 'Administrador';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
@@ -92,6 +92,11 @@ export default function Header({ activeSession, onLogout }) {
         <nav id="primary-navigation" className="top-navbar-links" aria-label="Navegación">
           <a href="#inicio" onClick={() => setIsMenuOpen(false)}>Inicio</a>
           <a href="#catalogo" onClick={() => setIsMenuOpen(false)}>Catálogo PS5</a>
+          <a href="#productos" onClick={() => setIsMenuOpen(false)}>Productos</a>
+          <a href="#servicios" onClick={() => setIsMenuOpen(false)}>Servicios</a>
+          <a className="cart-nav-link" href="#carrito" onClick={() => setIsMenuOpen(false)}>
+            Carrito <span aria-label={`${cartCount} productos`}>{cartCount}</span>
+          </a>
           <a href="#quienes-somos" onClick={() => setIsMenuOpen(false)}>Quiénes somos</a>
           <a href="#como-comprar" onClick={() => setIsMenuOpen(false)}>Cómo comprar</a>
         </nav>
