@@ -54,7 +54,15 @@ async function adminRequest(token, path, options = {}) {
   return readResponse(response);
 }
 
-function AdminFormDialog({ title, message, onClose, isLoading, children }) {
+function AdminDialog({
+  title,
+  message,
+  onClose,
+  isLoading,
+  children,
+  dialogClassName = '',
+  descriptionId,
+}) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -70,8 +78,9 @@ function AdminFormDialog({ title, message, onClose, isLoading, children }) {
   return (
     <dialog
       ref={dialogRef}
-      className="admin-modal"
+      className={`admin-modal ${dialogClassName}`}
       aria-labelledby="admin-form-dialog-title"
+      aria-describedby={descriptionId}
       aria-modal="true"
       onCancel={(event) => {
         if (isLoading) {
@@ -377,6 +386,7 @@ export default function AdminPanel({ token, onLogout }) {
   const [editingUserId, setEditingUserId] = useState(null);
   const [gameForm, setGameForm] = useState(null);
   const [editingGame, setEditingGame] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -530,24 +540,9 @@ export default function AdminPanel({ token, onLogout }) {
     }
   }
 
-  async function deleteUser(user) {
-    if (!window.confirm(`¿Eliminar la cuenta de ${user.email}? Esta acción no se puede deshacer.`)) {
-      return;
-    }
-
-    setIsLoading(true);
+  function requestUserDeletion(user) {
     setMessage(null);
-    try {
-      await adminRequest(token, `/usuarios/${user.id}`, { method: 'DELETE' });
-      setUsers((current) => current.filter((item) => item.id !== user.id));
-      if (editingUserId === user.id) closeUserForm();
-      setMessage({ type: 'success', text: 'La cuenta se eliminó.' });
-    } catch (error) {
-      if (error.status === 401) onLogout();
-      setMessage({ type: 'error', text: error.message });
-    } finally {
-      setIsLoading(false);
-    }
+    setDeleteTarget({ type: 'user', item: user });
   }
 
   async function saveGame(event) {
@@ -598,18 +593,36 @@ export default function AdminPanel({ token, onLogout }) {
     }
   }
 
-  async function deleteGame(game) {
-    if (!window.confirm(`¿Eliminar "${game.nombre}" del catálogo? Esta acción no se puede deshacer.`)) {
-      return;
-    }
+  function requestGameDeletion(game) {
+    setMessage(null);
+    setDeleteTarget({ type: 'game', item: game });
+  }
 
+  function closeDeleteDialog() {
+    if (isLoading) return;
+    setDeleteTarget(null);
+    setMessage(null);
+  }
+
+  async function confirmDeletion() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
     setIsLoading(true);
     setMessage(null);
+
     try {
-      await adminRequest(token, `/admin/videojuegos/${game.id}`, { method: 'DELETE' });
-      setGames((current) => current.filter((item) => item.id !== game.id));
-      if (editingGame?.id === game.id) closeGameForm();
-      setMessage({ type: 'success', text: 'El videojuego se eliminó del catálogo.' });
+      if (target.type === 'user') {
+        await adminRequest(token, `/usuarios/${target.item.id}`, { method: 'DELETE' });
+        setUsers((current) => current.filter((item) => item.id !== target.item.id));
+        if (editingUserId === target.item.id) closeUserForm();
+        setMessage({ type: 'success', text: 'La cuenta se eliminó.' });
+      } else {
+        await adminRequest(token, `/admin/videojuegos/${target.item.id}`, { method: 'DELETE' });
+        setGames((current) => current.filter((item) => item.id !== target.item.id));
+        if (editingGame?.id === target.item.id) closeGameForm();
+        setMessage({ type: 'success', text: 'El videojuego se eliminó del catálogo.' });
+      }
+      setDeleteTarget(null);
     } catch (error) {
       if (error.status === 401) onLogout();
       setMessage({ type: 'error', text: error.message });
@@ -673,7 +686,7 @@ export default function AdminPanel({ token, onLogout }) {
             </button>
           </div>
           {userForm && (
-            <AdminFormDialog
+            <AdminDialog
               title={editingUserId === null ? 'Crear una cuenta de usuario' : 'Editar cuenta'}
               message={message}
               onClose={closeUserForm}
@@ -687,7 +700,7 @@ export default function AdminPanel({ token, onLogout }) {
                 editing={editingUserId !== null}
                 isLoading={isLoading}
               />
-            </AdminFormDialog>
+            </AdminDialog>
           )}
           {users.length === 0 && !isLoading ? (
             <p>No hay cuentas registradas.</p>
@@ -729,7 +742,7 @@ export default function AdminPanel({ token, onLogout }) {
                           <button
                             className="admin-danger-button"
                             type="button"
-                            onClick={() => deleteUser(user)}
+                            onClick={() => requestUserDeletion(user)}
                             disabled={isLoading}
                           >
                             Eliminar
@@ -759,7 +772,7 @@ export default function AdminPanel({ token, onLogout }) {
             </button>
           </div>
           {gameForm && (
-            <AdminFormDialog
+            <AdminDialog
               title={editingGame ? `Editar ${editingGame.nombre}` : 'Añadir un videojuego al catálogo'}
               message={message}
               onClose={closeGameForm}
@@ -773,7 +786,7 @@ export default function AdminPanel({ token, onLogout }) {
                 editing={editingGame}
                 isLoading={isLoading}
               />
-            </AdminFormDialog>
+            </AdminDialog>
           )}
           {games.length === 0 && !isLoading ? (
             <p>No hay videojuegos en el catálogo.</p>
@@ -814,7 +827,7 @@ export default function AdminPanel({ token, onLogout }) {
                           <button
                             className="admin-danger-button"
                             type="button"
-                            onClick={() => deleteGame(game)}
+                            onClick={() => requestGameDeletion(game)}
                             disabled={isLoading}
                           >
                             Eliminar
@@ -830,7 +843,44 @@ export default function AdminPanel({ token, onLogout }) {
         </>
       )}
 
-      {message && !userForm && !gameForm && (
+      {deleteTarget && (
+        <AdminDialog
+          title={deleteTarget.type === 'user' ? 'Eliminar usuario' : 'Eliminar videojuego'}
+          message={message}
+          onClose={closeDeleteDialog}
+          isLoading={isLoading}
+          dialogClassName="admin-confirm-modal"
+          descriptionId="admin-delete-description"
+        >
+          <p className="admin-confirm-description" id="admin-delete-description">
+            {deleteTarget.type === 'user'
+              ? `¿Eliminar la cuenta de ${deleteTarget.item.email}?`
+              : `¿Eliminar “${deleteTarget.item.nombre}” del catálogo?`}
+            {' '}Esta acción no se puede deshacer.
+          </p>
+          <div className="admin-confirm-actions">
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={closeDeleteDialog}
+              disabled={isLoading}
+              autoFocus
+            >
+              Cancelar
+            </button>
+            <button
+              className="admin-danger-button"
+              type="button"
+              onClick={confirmDeletion}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Eliminando…' : 'Sí, eliminar'}
+            </button>
+          </div>
+        </AdminDialog>
+      )}
+
+      {message && !userForm && !gameForm && !deleteTarget && (
         <p className={`form-message ${message.type}`} role="status">
           {message.text}
         </p>

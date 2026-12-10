@@ -2942,6 +2942,23 @@ main {
   grid-column: 1 / -1;
 }
 
+.admin-modal.admin-confirm-modal {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.admin-confirm-description {
+  margin: 0 0 20px;
+  color: var(--text-subtle);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.admin-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 @media (max-width: 560px) {
   .admin-modal-heading {
     padding: 13px 15px;
