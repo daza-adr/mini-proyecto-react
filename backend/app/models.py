@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Column, ForeignKey, Integer, String, Text
 
 from .database import Base
 
@@ -15,6 +15,19 @@ class Usuario(Base):
     telefono = Column(String(20), nullable=True)
     email = Column(String(254), unique=True, index=True, nullable=False)
     password_hash = Column(String(60), nullable=False)
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    expires_at = Column(Integer, nullable=False, index=True)
 
 
 class Videojuego(Base):

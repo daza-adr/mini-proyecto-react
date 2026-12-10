@@ -42,6 +42,25 @@ class UsuarioLogin(BaseModel):
         return value
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=1, max_length=256)
+    password: str = Field(min_length=8)
+
+    @field_validator("password")
+    @classmethod
+    def validar_password(cls, value: str) -> str:
+        return _validate_password_requirements(value)
+
+
 class UsuarioCreate(BaseModel):
     nombre: str = Field(min_length=2, max_length=30)
     apellido: str = Field(min_length=2, max_length=30)

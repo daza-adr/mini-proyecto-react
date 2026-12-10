@@ -1,15 +1,31 @@
+import hashlib
+import logging
+import secrets
+import smtplib
+import time
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import hash_password, verify_password
 from ..database import get_db
-from ..models import Usuario
-from ..schemas import UsuarioCreate, UsuarioLogin, UsuarioResponse, UsuarioUpdate
+from ..models import PasswordResetToken, Usuario
+from ..password_reset import send_password_reset_email, validate_email_configuration
+from ..schemas import (
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    UsuarioCreate,
+    UsuarioLogin,
+    UsuarioResponse,
+    UsuarioUpdate,
+)
 from ..security import ACCESS_TOKEN_MINUTES, create_user_token, get_current_admin
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
+logger = logging.getLogger(__name__)
+PASSWORD_RESET_TOKEN_SECONDS = 30 * 60
 
 
 def _obtener_usuario(db: Session, usuario_id: int) -> Usuario:
@@ -72,6 +88,105 @@ def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
         "expires_in": ACCESS_TOKEN_MINUTES * 60,
         "user": UsuarioResponse.model_validate(usuario),
     }
+
+
+@router.post("/solicitar-recuperacion", status_code=status.HTTP_202_ACCEPTED)
+def solicitar_recuperacion(
+    datos: PasswordResetRequest,
+    db: Session = Depends(get_db),
+):
+    validate_email_configuration()
+    usuario = db.scalar(select(Usuario).where(Usuario.email == datos.email))
+    if usuario is None:
+        return {
+            "message": (
+                "Si existe una cuenta con ese correo, recibirás instrucciones "
+                "para restablecer la contraseña."
+            ),
+        }
+
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    db.execute(
+        delete(PasswordResetToken).where(
+            PasswordResetToken.user_id == usuario.id,
+        ),
+    )
+    db.add(PasswordResetToken(
+        token_hash=token_hash,
+        user_id=usuario.id,
+        expires_at=int(time.time()) + PASSWORD_RESET_TOKEN_SECONDS,
+    ))
+    db.commit()
+
+    try:
+        send_password_reset_email(usuario.email, token)
+    except HTTPException:
+        db.execute(
+            delete(PasswordResetToken).where(
+                PasswordResetToken.token_hash == token_hash,
+            ),
+        )
+        db.commit()
+        raise
+    except (OSError, smtplib.SMTPException) as error:
+        logger.exception("No se pudo enviar el correo de recuperación.")
+        db.execute(
+            delete(PasswordResetToken).where(
+                PasswordResetToken.token_hash == token_hash,
+            ),
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo enviar el correo. Inténtalo más tarde.",
+        ) from error
+
+    return {
+        "message": (
+            "Si existe una cuenta con ese correo, recibirás instrucciones "
+            "para restablecer la contraseña."
+        ),
+    }
+
+
+@router.post("/restablecer-contrasena")
+def restablecer_contrasena(
+    datos: PasswordResetConfirm,
+    db: Session = Depends(get_db),
+):
+    token_hash = hashlib.sha256(datos.token.encode("utf-8")).hexdigest()
+    reset_token = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == token_hash)
+        .with_for_update(),
+    )
+    if reset_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El enlace no es válido o ya fue utilizado.",
+        )
+    if reset_token.expires_at <= int(time.time()):
+        db.delete(reset_token)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El enlace venció. Solicita uno nuevo.",
+        )
+
+    usuario = db.get(Usuario, reset_token.user_id)
+    if usuario is None:
+        db.delete(reset_token)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El enlace no es válido o ya fue utilizado.",
+        )
+
+    usuario.password_hash = hash_password(datos.password)
+    db.delete(reset_token)
+    db.commit()
+    return {"message": "La contraseña se restableció correctamente."}
 
 
 @router.get(

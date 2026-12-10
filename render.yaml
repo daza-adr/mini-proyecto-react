@@ -18,6 +18,18 @@ services:
         sync: false
       - key: SECRET_KEY
         sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: FRONTEND_URL
+        value: https://mini-proyecto-react-web.onrender.com
       - key: CORS_ORIGINS
         value: https://mini-proyecto-react-web.onrender.com
 

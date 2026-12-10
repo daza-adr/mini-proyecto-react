@@ -14,6 +14,11 @@ const adminTokenStorageKey = 'adminAccessToken';
 const adminUsernameStorageKey = 'adminUsername';
 const userSessionStorageKey = 'userSession';
 
+function getSectionFromHash() {
+  const hash = window.location.hash || '#inicio';
+  return hash.split('?')[0];
+}
+
 export default function App() {
   const [adminToken, setAdminToken] = useState(() => {
     const storedAdminToken = sessionStorage.getItem(adminTokenStorageKey);
@@ -71,10 +76,10 @@ export default function App() {
       return null;
     }
   });
-  const [section, setSection] = useState(() => window.location.hash || '#inicio');
+  const [section, setSection] = useState(getSectionFromHash);
 
   useEffect(() => {
-    const handleHashChange = () => setSection(window.location.hash || '#inicio');
+    const handleHashChange = () => setSection(getSectionFromHash());
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);

@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Vite muestra la dirección local, normalmente `http://localhost:5173`. El catálogo tiene un carrusel automático con controles manuales y enlaces de consulta por WhatsApp. La página interna «Quiénes somos» está disponible desde la navegación principal y también para administradores. Sin la API se muestra un catálogo de respaldo; para reflejar los cambios hechos por el administrador, registrar usuarios e iniciar sesiones se requiere FastAPI. El inicio de sesión de clientes permite mantener la sesión en este navegador; se cierra al expirar el token o al cerrar sesión. El formulario «¿Olvidaste tu contraseña?» solicita el correo de la cuenta; el envío de instrucciones queda pendiente de configurar un proveedor de correo. El registro solicita nombre y apellido (entre 2 y 30 caracteres), tipo y número de documento, dirección, teléfono, correo y contraseña. La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un máximo de 72 bytes UTF-8; la confirmación debe coincidir. Los requisitos aparecen junto a cada campo antes de enviar el formulario y los datos del perfil también se pueden gestionar desde el panel administrativo. Los precios están en COP como ejemplos editables y deben confirmarse con los valores reales de la tienda antes de publicar. Las imágenes de juegos sin arte autorizado son ilustrativas.
+Vite muestra la dirección local, normalmente `http://localhost:5173`. El catálogo tiene un carrusel automático con controles manuales y enlaces de consulta por WhatsApp. La página interna «Quiénes somos» está disponible desde la navegación principal y también para administradores. Sin la API se muestra un catálogo de respaldo; para reflejar los cambios hechos por el administrador, registrar usuarios e iniciar sesiones se requiere FastAPI. El inicio de sesión de clientes permite mantener la sesión en este navegador; se cierra al expirar el token o al cerrar sesión. El formulario «¿Olvidaste tu contraseña?» solicita el correo de la cuenta y, cuando SMTP está configurado, envía un enlace real válido por 30 minutos. El registro solicita nombre y apellido (entre 2 y 30 caracteres), tipo y número de documento, dirección, teléfono, correo y contraseña. La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un máximo de 72 bytes UTF-8; la confirmación debe coincidir. Los requisitos aparecen junto a cada campo antes de enviar el formulario y los datos del perfil también se pueden gestionar desde el panel administrativo. Los precios están en COP como ejemplos editables y deben confirmarse con los valores reales de la tienda antes de publicar. Las imágenes de juegos sin arte autorizado son ilustrativas.
 
 Los hooks personalizados `useVideojuegos` y `useCarousel` encapsulan la carga del catálogo y la navegación compartida de los carruseles.
 
@@ -26,10 +26,10 @@ El archivo `render.yaml` configura dos servicios gratuitos en la rama `main`: la
 
 1. Sube los cambios a GitHub.
 2. En Render, selecciona **New > Blueprint** y conecta `daza-adr/mini-proyecto-react`.
-3. Durante la creación, Render pedirá `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Pega la conexión de Neon, define credenciales de administrador únicas y genera `SECRET_KEY` con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. No añadas estos valores a GitHub.
+3. Durante la creación, Render pedirá `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SECRET_KEY` y las credenciales SMTP. Pega la conexión de Neon, define credenciales de administrador únicas, configura el host, usuario, contraseña y dirección remitente de tu proveedor SMTP, y genera `SECRET_KEY` con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `SMTP_PORT` usa 587 (STARTTLS) y `FRONTEND_URL` apunta al sitio web. No añadas contraseñas ni claves a GitHub.
 4. Despliega el Blueprint. La API y el frontend usarán sus URLs `onrender.com` configuradas en el archivo.
 
-El catálogo es estático, pero las funciones de registro, inicio de sesión y administración requieren que FastAPI esté desplegada y que `VITE_API_URL` apunte a ella. Si no necesitas esas funciones, el frontend puede servirse sin la API.
+El catálogo es estático, pero las funciones de registro, inicio de sesión, recuperación de contraseña y administración requieren que FastAPI esté desplegada y que `VITE_API_URL` apunte a ella. Si no necesitas esas funciones, el frontend puede servirse sin la API.
 
 ## Backend
 
@@ -50,13 +50,14 @@ El catálogo es estático, pero las funciones de registro, inicio de sesión y a
    ```
 
 4. Abre `backend/.env` y configura `DATABASE_URL` con la cadena de conexión de Neon (debe incluir `sslmode=require`), `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Genera una clave segura con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Usa una contraseña de administrador única. No compartas ni subas este archivo; está excluido de Git.
-5. Inicia FastAPI desde la carpeta `backend`:
+5. Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` y `FRONTEND_URL` en `backend/.env`. El servidor SMTP debe aceptar STARTTLS en el puerto configurado; para Gmail utiliza una contraseña de aplicación, no la contraseña normal de tu cuenta.
+6. Inicia FastAPI desde la carpeta `backend`:
 
    ```powershell
    python -m uvicorn app.main:app --reload
    ```
 
-Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios y `POST /admin/login` autentica al administrador. Con el token Bearer, el panel permite crear usuarios en `POST /admin/usuarios` y hacer CRUD de videojuegos en `/admin/videojuegos`; `GET /videojuegos` sirve el catálogo público que aparece en el slider. Al iniciar, la API crea las tablas y carga el catálogo inicial una sola vez. Las imágenes de nuevos juegos deben proporcionarse como URL pública HTTP o HTTPS. Las respuestas nunca incluyen hashes de contraseñas.
+Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios, `POST /usuarios/solicitar-recuperacion` envía un enlace de un solo uso válido por 30 minutos y `POST /usuarios/restablecer-contrasena` actualiza la contraseña; `POST /admin/login` autentica al administrador. El enlace solo funciona con el frontend y el SMTP configurados. Con el token Bearer, el panel permite crear usuarios en `POST /admin/usuarios` y hacer CRUD de videojuegos en `/admin/videojuegos`; `GET /videojuegos` sirve el catálogo público que aparece en el slider. Al iniciar, la API crea las tablas y carga el catálogo inicial una sola vez. Las imágenes de nuevos juegos deben proporcionarse como URL pública HTTP o HTTPS. Las respuestas nunca incluyen hashes de contraseñas.
 
 Para ejecutar las pruebas del backend desde `backend`, usa `python -m unittest discover -s tests`.
 
