@@ -246,6 +246,82 @@ class VideojuegoResponse(BaseModel):
     url_oficial: str | None
 
 
+class ServicioCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    descripcion: str = Field(min_length=1, max_length=2000)
+    caracteristicas: list[str] = Field(min_length=1, max_length=12)
+    condiciones: str = Field(min_length=1, max_length=2000)
+    precio_centavos: int | None = Field(default=None, ge=0)
+    icono: str = Field(default="◈", min_length=1, max_length=16)
+    activo: bool = True
+
+    @field_validator("nombre", "descripcion", "condiciones", "icono")
+    @classmethod
+    def texto_no_vacio(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Este campo no puede estar vacío.")
+        return value
+
+    @field_validator("caracteristicas")
+    @classmethod
+    def normalizar_caracteristicas(cls, values: list[str]) -> list[str]:
+        normalized = [value.strip() for value in values]
+        if any(not value for value in normalized):
+            raise ValueError("Las características no pueden estar vacías.")
+        return normalized
+
+
+class ServicioUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=2, max_length=120)
+    descripcion: str | None = Field(default=None, min_length=1, max_length=2000)
+    caracteristicas: list[str] | None = Field(default=None, min_length=1, max_length=12)
+    condiciones: str | None = Field(default=None, min_length=1, max_length=2000)
+    precio_centavos: int | None = Field(default=None, ge=0)
+    icono: str | None = Field(default=None, min_length=1, max_length=16)
+    activo: bool = True
+
+    @field_validator("nombre", "descripcion", "condiciones", "icono")
+    @classmethod
+    def normalizar_texto_opcional(cls, value: str | None) -> str | None:
+        if value is None:
+            raise ValueError("Este campo no puede ser nulo.")
+        value = value.strip()
+        if not value:
+            raise ValueError("Este campo no puede estar vacío.")
+        return value
+
+    @field_validator("caracteristicas")
+    @classmethod
+    def normalizar_caracteristicas_opcionales(
+        cls,
+        values: list[str] | None,
+    ) -> list[str]:
+        if values is None:
+            raise ValueError("Las características no pueden ser nulas.")
+        normalized = [value.strip() for value in values]
+        if any(not value for value in normalized):
+            raise ValueError("Las características no pueden estar vacías.")
+        return normalized
+
+    @model_validator(mode="after")
+    def requiere_algun_campo(self):
+        if not self.model_fields_set:
+            raise ValueError("Debes enviar al menos un campo para actualizar.")
+        return self
+
+
+class ServicioResponse(BaseModel):
+    id: int
+    nombre: str
+    descripcion: str
+    caracteristicas: list[str]
+    condiciones: str
+    precio_centavos: int | None
+    icono: str
+    activo: bool
+
+
 class CheckoutItem(BaseModel):
     product_id: int = Field(gt=0)
     quantity: int = Field(ge=1, le=5)
@@ -303,3 +379,34 @@ class PedidoEstadoUpdate(BaseModel):
         "DELIVERED",
         "CANCELLED",
     ]
+
+
+class ChatbotConsulta(BaseModel):
+    pregunta: str = Field(min_length=2, max_length=500)
+
+    @field_validator("pregunta")
+    @classmethod
+    def pregunta_no_vacia(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Escribe una pregunta de al menos dos caracteres.")
+        return value
+
+
+class ChatbotRespuesta(BaseModel):
+    respuesta: str
+    accion_texto: str | None = None
+    accion_url: str | None = None
+
+
+class WompiEventSignature(BaseModel):
+    properties: list[str] = Field(min_length=1, max_length=32)
+    checksum: str = Field(min_length=1, max_length=128)
+
+
+class WompiEventRequest(BaseModel):
+    event: str = Field(min_length=1, max_length=100)
+    data: dict[str, object]
+    environment: str = Field(min_length=1, max_length=20)
+    signature: WompiEventSignature
+    timestamp: int = Field(gt=0)

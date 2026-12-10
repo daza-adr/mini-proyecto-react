@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { copFormatter } from '../constants/products.js';
-import useVideojuegos, { apiUrl } from '../hooks/useVideojuegos.js';
-import {
-  createWhatsAppLink,
-  STORE_LOCATION_URL,
-  STORE_NAME,
-  WHATSAPP_PHONE,
-} from '../constants/store.js';
+import { apiUrl } from '../hooks/useVideojuegos.js';
+import { STORE_NAME } from '../constants/store.js';
 
 const welcomeMessage = {
   id: 'welcome',
@@ -14,236 +8,35 @@ const welcomeMessage = {
   text: `¡Hola! Soy el asistente virtual de ${STORE_NAME}. Puedo ayudarte con el catálogo, compras, servicios y consultas generales de tus pedidos.`,
 };
 
-const quickQuestions = [
-  '¿Qué juegos tienen?',
-  '¿Cómo hago una compra?',
-  '¿Qué medios de pago usan?',
-  '¿Cuál es el estado de mi pedido?',
-];
-
-const orderStatusLabels = {
-  PENDING: 'pendiente',
-  PROCESSING: 'en preparación',
-  SHIPPED: 'enviado',
-  DELIVERED: 'entregado',
-  CANCELLED: 'cancelado',
-};
-
-const paymentStatusLabels = {
-  PENDING: 'pendiente',
-  APPROVED: 'aprobado',
-  DECLINED: 'rechazado',
-  VOIDED: 'cancelado',
-  ERROR: 'con error',
-};
-
-function normalizeText(value) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-CO')
-    .replace(/[’']/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function makeAnswer(text, linkLabel, href) {
-  return { text, linkLabel, href };
-}
-
-function productAnswer(question, games, catalogError) {
-  const normalizedQuestion = normalizeText(question);
-  const words = normalizedQuestion.split(' ').filter((word) => word.length > 2);
-  const matches = games
-    .map((game) => {
-      const normalizedName = normalizeText(game.name);
-      const score = words.reduce(
-        (total, word) => total + (normalizedName.includes(word) ? 1 : 0),
-        0,
-      );
-      return { game, score, exactMatch: normalizedQuestion.includes(normalizedName) };
-    })
-    .filter(({ score, exactMatch }) => score > 0 || exactMatch)
-    .sort((first, second) => (
-      Number(second.exactMatch) - Number(first.exactMatch) || second.score - first.score
-    ));
-
-  const isBroadCatalogQuestion = /\b(que|cuales|catalogo|juegos|productos|disponibles)\b/.test(normalizedQuestion);
-  const selectedGames = matches.length > 0
-    ? matches.slice(0, 3).map(({ game }) => game)
-    : isBroadCatalogQuestion
-      ? games.slice(0, 5)
-      : [];
-
-  if (selectedGames.length === 0) {
-    return makeAnswer(
-      `No encontré ese título ${catalogError ? 'en el catálogo de referencia' : 'en el catálogo disponible'}. Revisa los productos publicados o dime el nombre de otro juego. Los precios e inventario son demostrativos.`,
-      'Ver catálogo',
-      '#productos',
-    );
-  }
-
-  const wantsDetails = /\b(caracteristicas|descripcion|genero|plataforma|de que trata)\b/.test(normalizedQuestion);
-  const productLines = selectedGames.map((game) => {
-    const summary = `• ${game.name} — ${copFormatter.format(game.storePrice)} · ${game.genre} · ${game.platformLabel || 'PS5'}${game.year ? ` · lanzamiento ${game.year}` : ''}`;
-    return wantsDetails || matches.length > 0
-      ? `${summary}\n  ${game.description}`
-      : summary;
-  });
-  const moreCount = isBroadCatalogQuestion && matches.length === 0
-    ? Math.max(0, games.length - selectedGames.length)
-    : 0;
-  const moreNote = moreCount ? `\nY ${moreCount} títulos más en el catálogo.` : '';
-
-  const catalogNote = catalogError
-    ? 'No pude actualizar el catálogo del servidor; estos datos de referencia no confirman disponibilidad ni precio vigente.'
-    : 'La disponibilidad y los precios son de demostración; confírmalos antes de comprar.';
-  return makeAnswer(
-    `${productLines.join('\n')}${moreNote}\n${catalogNote}`,
-    'Explorar productos',
-    '#productos',
-  );
-}
-
-async function orderAnswer(userSession, question, onSessionExpired) {
-  if (!userSession?.access_token) {
-    return makeAnswer(
-      'Para proteger tu información, solo puedo consultar pedidos de una cuenta autenticada. Inicia sesión y luego abre “Mis pedidos”.',
-      'Iniciar sesión',
-      '#login',
-    );
-  }
-
-  let response;
+async function readJson(response, errorMessage) {
+  let result;
   try {
-    response = await fetch(`${apiUrl}/usuarios/me/pedidos`, {
-      headers: { Authorization: `Bearer ${userSession.access_token}` },
-    });
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw new Error('No pude conectar con el servidor para consultar tus pedidos. Inténtalo nuevamente.');
-    }
-    throw error;
-  }
-  const result = await response.json();
-  if (response.status === 401) {
-    onSessionExpired?.();
-    return makeAnswer(
-      'Tu sesión venció. Inicia sesión nuevamente para consultar tus pedidos.',
-      'Iniciar sesión',
-      '#login',
-    );
+    result = await response.json();
+  } catch {
+    throw new Error(errorMessage);
   }
   if (!response.ok) {
-    throw new Error(typeof result.detail === 'string'
-      ? result.detail
-      : 'No pude consultar tus pedidos en este momento.');
+    throw new Error(typeof result.detail === 'string' ? result.detail : errorMessage);
   }
-  if (result.length === 0) {
-    return makeAnswer(
-      'No encuentro pedidos asociados a tu cuenta todavía. Cuando realices una compra, podrás consultar aquí el estado del pedido y del pago.',
-      'Ver productos',
-      '#productos',
-    );
-  }
-
-  const normalizedQuestion = normalizeText(question);
-  const requestedOrder = result.find((order) => (
-    normalizedQuestion.includes(normalizeText(order.referencia))
-  ));
-  if (requestedOrder) {
-    return makeAnswer(
-      `Pedido ${requestedOrder.referencia}: ${orderStatusLabels[requestedOrder.estado_pedido] || requestedOrder.estado_pedido}. Pago: ${paymentStatusLabels[requestedOrder.estado_pago] || requestedOrder.estado_pago}. Total: ${copFormatter.format(requestedOrder.monto_centavos / 100)}.`,
-      'Abrir mis pedidos',
-      '#mis-pedidos',
-    );
-  }
-
-  const recentOrders = result.slice(0, 3).map((order) => (
-    `• ${order.referencia}: pedido ${orderStatusLabels[order.estado_pedido] || order.estado_pedido}; pago ${paymentStatusLabels[order.estado_pago] || order.estado_pago}; ${copFormatter.format(order.monto_centavos / 100)}`
-  ));
-  return makeAnswer(
-    `Estos son tus pedidos recientes:\n${recentOrders.join('\n')}`,
-    'Ver historial completo',
-    '#mis-pedidos',
-  );
+  return result;
 }
 
-async function answerQuestion(question, {
-  games,
-  catalogError,
-  userSession,
-  onSessionExpired,
-}) {
-  const text = normalizeText(question);
-
-  if (/\b(estado (de(l)? )?(mi|mis )?(pedido|pedidos|orden|ordenes)|mis pedidos|seguimiento|rastrear pedido|numero de pedido|pedido [a-z0-9]{8,})\b/.test(text)) {
-    return orderAnswer(userSession, question, onSessionExpired);
+function isSafeActionUrl(value) {
+  if (typeof value !== 'string') return false;
+  if (value.startsWith('#')) return true;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
   }
-  if (/\b(servicio|servicios|asesoria|recomendacion|acompanamiento)\b/.test(text)) {
-    return makeAnswer(
-      'Servicios informativos de demostración:\n• Asesoría para elegir un juego: recomendaciones por género y datos de plataforma.\n• Acompañamiento de compra: consultas sobre productos y el proceso de compra.\n• Novedades y recomendaciones: información del catálogo y sugerencias de títulos.\nNo hay tarifas ni condiciones comerciales vigentes publicadas; confirma los detalles con el equipo.',
-      'Consultar servicios',
-      '#servicios',
-    );
-  }
-  if (/\b(pago|pagar|pagos|wompi|tarjeta|metodo de pago)\b/.test(text)) {
-    return makeAnswer(
-      'El checkout está integrado con Wompi en modo Sandbox para simular pagos. No se realiza un cobro real; las opciones de prueba disponibles aparecen en el proceso de pago.',
-      'Cómo comprar',
-      '#como-comprar',
-    );
-  }
-  if (/\b(horario|horarios|abren|abierto|cierran|atencion)\b/.test(text)) {
-    return makeAnswer(
-      'No tengo un horario de atención publicado para confirmarte. Escríbenos por WhatsApp para consultar disponibilidad.',
-      'Preguntar por WhatsApp',
-      createWhatsAppLink('Hola, DAZA GameStore. ¿Me comparten su horario de atención?'),
-    );
-  }
-  if (/\b(ubicacion|direccion|donde estan|donde queda|localizacion|sede)\b/.test(text)) {
-    return makeAnswer(
-      'La web muestra un punto de ubicación de referencia en el mapa, pero no publica una dirección postal confirmada. Verifica con el equipo antes de desplazarte.',
-      'Ver mapa de referencia',
-      STORE_LOCATION_URL,
-    );
-  }
-  if (/\b(contacto|contactar|whatsapp|telefono|llamar)\b/.test(text)) {
-    return makeAnswer(
-      `Puedes contactar a ${STORE_NAME} por WhatsApp al +${WHATSAPP_PHONE}.`,
-      'Abrir WhatsApp',
-      createWhatsAppLink('Hola, DAZA GameStore. Tengo una consulta.'),
-    );
-  }
-  if (/\b(comprar|compra|checkout|carrito|proceso de compra|como hago una compra)\b/.test(text)) {
-    return makeAnswer(
-      'Explora el catálogo, agrega los productos al carrito e inicia sesión para continuar. En el checkout confirma tus datos y el total; después puedes probar el pago en Wompi Sandbox. Luego consulta el pedido en “Mis pedidos”. Los pagos son de demostración.',
-      'Ir al catálogo',
-      '#productos',
-    );
-  }
-  if (/\b(quienes son|empresa|tienda|daza|informacion general|sobre ustedes)\b/.test(text)) {
-    return makeAnswer(
-      `${STORE_NAME} presenta un catálogo de videojuegos para PS5, detalles de productos y servicios informativos. La disponibilidad, los precios y las condiciones comerciales deben confirmarse directamente con el equipo.`,
-      'Conocer la tienda',
-      '#quienes-somos',
-    );
-  }
-  if (/\b(producto|productos|juego|juegos|catalogo|precio|precios|cuesta|vale|disponible|disponibilidad|tienen|venden|caracteristicas|descripcion|genero|plataforma)\b/.test(text)) {
-    return productAnswer(question, games, catalogError);
-  }
-
-  return makeAnswer(
-    'No entendí bien tu consulta. Puedo ayudarte con productos, precios de demostración, servicios, pagos, compras, contacto o el estado de tus pedidos.',
-    'Consultar por WhatsApp',
-    createWhatsAppLink(`Hola, DAZA GameStore. Necesito ayuda con: ${question}`),
-  );
 }
 
 export default function ChatBot({ userSession, onLogout }) {
-  const { games, catalogError } = useVideojuegos();
   const [isOpen, setIsOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [isLoadingFaqs, setIsLoadingFaqs] = useState(false);
+  const [faqError, setFaqError] = useState('');
+  const [quickQuestions, setQuickQuestions] = useState([]);
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([welcomeMessage]);
   const inputRef = useRef(null);
@@ -257,6 +50,33 @@ export default function ChatBot({ userSession, onLogout }) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, isTyping]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let isCurrent = true;
+    setIsLoadingFaqs(true);
+    setFaqError('');
+
+    fetch(`${apiUrl}/chatbot/faqs`)
+      .then((response) => readJson(response, 'No se pudieron cargar las preguntas frecuentes.'))
+      .then((result) => {
+        const faqs = result.preguntas_frecuentes;
+        if (!Array.isArray(faqs) || !faqs.every((item) => typeof item.pregunta === 'string')) {
+          throw new Error('El servidor devolvió preguntas frecuentes con un formato no válido.');
+        }
+        if (isCurrent) setQuickQuestions(faqs.map((item) => item.pregunta));
+      })
+      .catch((error) => {
+        if (isCurrent) setFaqError(error.message);
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingFaqs(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -285,17 +105,42 @@ export default function ChatBot({ userSession, onLogout }) {
     setIsTyping(true);
 
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 450));
-      const answer = await answerQuestion(trimmedQuestion, {
-        games,
-        catalogError,
-        userSession,
-        onSessionExpired: onLogout,
-      });
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      const headers = { 'Content-Type': 'application/json' };
+      if (userSession?.access_token) {
+        headers.Authorization = `Bearer ${userSession.access_token}`;
+      }
+
+      let response;
+      try {
+        response = await fetch(`${apiUrl}/chatbot/consultas`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ pregunta: trimmedQuestion }),
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new Error('No pude conectar con el servidor. Inténtalo nuevamente.');
+        }
+        throw error;
+      }
+
+      if (response.status === 401) onLogout?.();
+      const result = await readJson(response, 'No pude procesar tu consulta en este momento.');
+      if (typeof result.respuesta !== 'string') {
+        throw new Error('El servidor devolvió una respuesta con un formato no válido.');
+      }
+
       if (requestId !== requestIdRef.current) return;
       setMessages((current) => [
         ...current,
-        { id: `assistant-${requestId}`, role: 'assistant', ...answer },
+        {
+          id: `assistant-${requestId}`,
+          role: 'assistant',
+          text: result.respuesta,
+          linkLabel: result.accion_texto,
+          href: isSafeActionUrl(result.accion_url) ? result.accion_url : null,
+        },
       ]);
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
@@ -381,6 +226,8 @@ export default function ChatBot({ userSession, onLogout }) {
             ))}
             {messages.length === 1 && !isTyping && (
               <div className="chatbot-quick-questions" aria-label="Preguntas frecuentes">
+                {isLoadingFaqs && <p role="status">Cargando preguntas frecuentes…</p>}
+                {faqError && <p role="status">{faqError} Puedes escribir tu consulta.</p>}
                 {quickQuestions.map((item) => (
                   <button type="button" key={item} onClick={() => sendQuestion(item)}>
                     {item}

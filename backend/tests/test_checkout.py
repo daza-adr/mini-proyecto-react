@@ -1,5 +1,6 @@
 import os
 import json
+import hashlib
 import unittest
 from unittest.mock import patch
 
@@ -12,9 +13,10 @@ from app.routes.checkout import (
     _integrity_signature,
     _sandbox_config,
     crear_sesion_checkout,
+    recibir_evento_wompi,
     verificar_transaccion,
 )
-from app.schemas import CheckoutItem, CheckoutRequest
+from app.schemas import CheckoutItem, CheckoutRequest, WompiEventRequest
 
 
 class CheckoutConfigurationTests(unittest.TestCase):
@@ -268,6 +270,92 @@ class CheckoutRouteTests(unittest.TestCase):
                 self.assertEqual(result["status"], state)
                 self.assertEqual(result["status_message"], f"Provider status {state}")
                 self.assertEqual(order.estado, state)
+
+    def test_signed_webhook_rechecks_transaction_and_persists_state_idempotently(self):
+        events_secret = "test_events_example"
+        transaction_data = {"id": "transaction-id", "status": "APPROVED"}
+        timestamp = 1234567890
+        checksum = hashlib.sha256(
+            f"{transaction_data['id']}{transaction_data['status']}{timestamp}{events_secret}".encode()
+        ).hexdigest()
+        event = WompiEventRequest(
+            event="transaction.updated",
+            data={"transaction": transaction_data},
+            environment="test",
+            signature={
+                "properties": ["transaction.id", "transaction.status"],
+                "checksum": checksum,
+            },
+            timestamp=timestamp,
+        )
+        order = OrdenPago(
+            referencia="order-reference",
+            monto_centavos=500000,
+            estado="PENDING",
+        )
+
+        class FakeDb:
+            def get(self, _model, _reference):
+                return order
+
+            def commit(self):
+                pass
+
+        provider_result = {
+            "data": {
+                "id": "transaction-id",
+                "reference": "order-reference",
+                "amount_in_cents": 500000,
+                "currency": "COP",
+                "status": "APPROVED",
+            },
+        }
+        config = {
+            "WOMPI_ENVIRONMENT": "sandbox",
+            "WOMPI_PUBLIC_KEY": "pub_test_example",
+            "WOMPI_PRIVATE_KEY": "prv_test_example",
+            "WOMPI_INTEGRITY_SECRET": "test_integrity_example",
+            "WOMPI_EVENTS_SECRET": events_secret,
+        }
+        with patch.dict(os.environ, config, clear=False), patch(
+            "app.routes.checkout._get_wompi_transaction",
+            return_value=provider_result,
+        ) as get_transaction:
+            first_result = recibir_evento_wompi(event, checksum, FakeDb())
+            repeated_result = recibir_evento_wompi(event, checksum, FakeDb())
+
+        self.assertTrue(first_result["processed"])
+        self.assertEqual(first_result["transaction"]["status"], "APPROVED")
+        self.assertEqual(repeated_result, first_result)
+        self.assertEqual(get_transaction.call_count, 2)
+        self.assertEqual(order.estado, "APPROVED")
+
+    def test_webhook_rejects_an_invalid_checksum_before_provider_lookup(self):
+        event = WompiEventRequest(
+            event="transaction.updated",
+            data={"transaction": {"id": "transaction-id", "status": "APPROVED"}},
+            environment="test",
+            signature={
+                "properties": ["transaction.id", "transaction.status"],
+                "checksum": "0" * 64,
+            },
+            timestamp=1234567890,
+        )
+        config = {
+            "WOMPI_ENVIRONMENT": "sandbox",
+            "WOMPI_PUBLIC_KEY": "pub_test_example",
+            "WOMPI_PRIVATE_KEY": "prv_test_example",
+            "WOMPI_INTEGRITY_SECRET": "test_integrity_example",
+            "WOMPI_EVENTS_SECRET": "test_events_example",
+        }
+        with patch.dict(os.environ, config, clear=False), patch(
+            "app.routes.checkout._get_wompi_transaction",
+        ) as get_transaction:
+            with self.assertRaises(HTTPException) as error:
+                recibir_evento_wompi(event, None, object())
+
+        self.assertEqual(error.exception.status_code, 401)
+        get_transaction.assert_not_called()
 
 
 if __name__ == "__main__":

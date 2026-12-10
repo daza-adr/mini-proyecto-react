@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import OrdenPago, Usuario
-from ..schemas import PedidoEstadoUpdate
+from ..schemas import CheckoutRequest, PedidoEstadoUpdate
 from ..security import get_current_admin, get_current_user
+from .checkout import crear_sesion_checkout
 
 router = APIRouter(tags=["pedidos"])
 
@@ -21,6 +22,15 @@ OrderStatus = Literal[
     "DELIVERED",
     "CANCELLED",
 ]
+
+
+@router.post("/pedidos", status_code=status.HTTP_201_CREATED)
+def crear_pedido(
+    datos: CheckoutRequest,
+    usuario_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return crear_sesion_checkout(datos, db, usuario_id)
 
 
 def _serialize_order(order: OrdenPago) -> dict:
@@ -116,6 +126,26 @@ def listar_mis_pedidos(
         .order_by(OrdenPago.fecha_creacion.desc())
     ).all()
     return [_serialize_order(order) for order in orders]
+
+
+@router.get("/usuarios/me/pedidos/{referencia}")
+def ver_mi_pedido(
+    referencia: str,
+    usuario_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    order = db.scalar(
+        select(OrdenPago).where(
+            OrdenPago.referencia == referencia,
+            OrdenPago.usuario_id == usuario_id,
+        )
+    )
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pedido no encontrado en esta cuenta.",
+        )
+    return _serialize_order(order)
 
 
 @router.get("/admin/pedidos")

@@ -7,6 +7,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from fastapi import HTTPException
+
 from app.database import Base
 from app.models import OrdenPago, Usuario
 from app.routes.pedidos import (
@@ -14,6 +16,7 @@ from app.routes.pedidos import (
     listar_mis_pedidos,
     listar_pedidos_admin,
     reporte_pedidos_admin,
+    ver_mi_pedido,
 )
 from app.schemas import PedidoEstadoUpdate
 
@@ -73,6 +76,14 @@ class OrderRouteTests(unittest.TestCase):
         self.assertEqual([order["referencia"] for order in orders], ["ana-approved"])
         self.assertEqual(orders[0]["estado_pago"], "APPROVED")
         self.assertEqual(orders[0]["items"][0]["name"], "Juego")
+
+    def test_customer_order_detail_is_limited_to_the_owner(self):
+        order = ver_mi_pedido("ana-approved", usuario_id=7, db=self.db)
+        self.assertEqual(order["referencia"], "ana-approved")
+
+        with self.assertRaises(HTTPException) as error:
+            ver_mi_pedido("ana-approved", usuario_id=8, db=self.db)
+        self.assertEqual(error.exception.status_code, 404)
 
     def test_admin_can_search_by_customer_and_filter_payment_status(self):
         orders = listar_pedidos_admin(

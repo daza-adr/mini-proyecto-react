@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
 
 from .database import Base
 
@@ -45,6 +45,19 @@ class Videojuego(Base):
     copias = Column(String(100), nullable=True)
     ventas_fecha = Column(String(120), nullable=True)
     url_oficial = Column(String(2048), nullable=True)
+
+
+class Servicio(Base):
+    __tablename__ = "servicios"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String(120), nullable=False)
+    descripcion = Column(Text, nullable=False)
+    caracteristicas_json = Column(Text, nullable=False, default="[]")
+    condiciones = Column(Text, nullable=False)
+    precio_centavos = Column(Integer, nullable=True)
+    icono = Column(String(16), nullable=False, default="◈")
+    activo = Column(Boolean, nullable=False, default=True)
 
 
 class EstadoCatalogo(Base):

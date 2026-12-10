@@ -7,11 +7,13 @@ from sqlalchemy import text
 from . import models
 from .database import Base, SessionLocal, engine
 from .routes.admin import router as admin_router
+from .routes.chatbot import router as chatbot_router
 from .routes.checkout import router as checkout_router
 from .routes.pedidos import router as pedidos_router
+from .routes.servicios import router as servicios_router
 from .routes.usuarios import router as usuarios_router
 from .routes.videojuegos import router as videojuegos_router
-from .seed import seed_videojuegos
+from .seed import seed_servicios, seed_videojuegos
 
 app = FastAPI(title="API de registro", version="1.0.0")
 
@@ -34,8 +36,10 @@ app.add_middleware(
 
 app.include_router(usuarios_router)
 app.include_router(admin_router)
+app.include_router(chatbot_router)
 app.include_router(checkout_router)
 app.include_router(pedidos_router)
+app.include_router(servicios_router)
 app.include_router(videojuegos_router)
 
 
@@ -68,6 +72,7 @@ def crear_tablas():
         ))
     with SessionLocal() as db:
         seed_videojuegos(db)
+        seed_servicios(db)
 
 
 @app.get("/")

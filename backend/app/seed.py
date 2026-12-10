@@ -1,6 +1,9 @@
+import json
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import EstadoCatalogo, Videojuego
+from .models import EstadoCatalogo, Servicio, Videojuego
 
 
 DEFAULT_VIDEOJUEGOS = (
@@ -98,6 +101,42 @@ DEFAULT_VIDEOJUEGOS = (
     },
 )
 
+DEFAULT_SERVICIOS = (
+    {
+        "nombre": "Asesoría para elegir tu juego",
+        "descripcion": "Orientación de demostración para encontrar un título según tus géneros e intereses.",
+        "caracteristicas": [
+            "Recomendaciones por género",
+            "Información de plataforma",
+            "Atención personalizada",
+        ],
+        "condiciones": "Servicio de ejemplo. La atención, cobertura y disponibilidad deben confirmarse con DAZA GameStore.",
+        "icono": "◈",
+    },
+    {
+        "nombre": "Acompañamiento de compra",
+        "descripcion": "Ayuda de demostración para resolver preguntas sobre el catálogo y el proceso de compra.",
+        "caracteristicas": [
+            "Consulta de productos",
+            "Información del proceso",
+            "Atención a preguntas",
+        ],
+        "condiciones": "Servicio de ejemplo. No constituye una promesa de entrega, garantía ni soporte técnico.",
+        "icono": "⌁",
+    },
+    {
+        "nombre": "Novedades y recomendaciones",
+        "descripcion": "Consulta de demostración para conocer novedades y posibles lanzamientos de videojuegos.",
+        "caracteristicas": [
+            "Novedades del catálogo",
+            "Sugerencias de títulos",
+            "Consultas por WhatsApp",
+        ],
+        "condiciones": "Servicio de ejemplo y sin precio publicado. Contenido y condiciones deben confirmarse antes de contratar.",
+        "icono": "✳",
+    },
+)
+
 
 def seed_videojuegos(db: Session) -> None:
     if db.get(EstadoCatalogo, 1) is not None:
@@ -105,4 +144,24 @@ def seed_videojuegos(db: Session) -> None:
 
     db.add(EstadoCatalogo(id=1))
     db.add_all(Videojuego(**datos) for datos in DEFAULT_VIDEOJUEGOS)
+    db.commit()
+
+
+def seed_servicios(db: Session) -> None:
+    if db.scalar(select(Servicio.id).limit(1)) is not None:
+        return
+
+    db.add_all(
+        Servicio(
+            nombre=service["nombre"],
+            descripcion=service["descripcion"],
+            caracteristicas_json=json.dumps(
+                service["caracteristicas"],
+                ensure_ascii=False,
+            ),
+            condiciones=service["condiciones"],
+            icono=service["icono"],
+        )
+        for service in DEFAULT_SERVICIOS
+    )
     db.commit()

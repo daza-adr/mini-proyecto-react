@@ -30,6 +30,8 @@ services:
         sync: false
       - key: WOMPI_INTEGRITY_SECRET
         sync: false
+      - key: WOMPI_EVENTS_SECRET
+        sync: false
       - key: FRONTEND_URL
         value: https://mini-proyecto-react-web.onrender.com
       - key: CORS_ORIGINS

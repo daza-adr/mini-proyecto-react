@@ -158,3 +158,14 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return parsed_user_id
+
+
+def get_optional_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+) -> int | None:
+    if credentials is None:
+        return None
+    return get_current_user(credentials)
