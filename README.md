@@ -26,7 +26,7 @@ El archivo `render.yaml` configura dos servicios gratuitos en la rama `main`: la
 
 1. Sube los cambios a GitHub.
 2. En Render, selecciona **New > Blueprint** y conecta `daza-adr/mini-proyecto-react`.
-3. Durante la creación, Render pedirá `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SECRET_KEY` y las credenciales SMTP. Pega la conexión de Neon, define credenciales de administrador únicas, configura el host, usuario, contraseña y dirección remitente de tu proveedor SMTP, y genera `SECRET_KEY` con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `SMTP_PORT` usa 587 (STARTTLS) y `FRONTEND_URL` apunta al sitio web. No añadas contraseñas ni claves a GitHub.
+3. Durante la creación, Render pedirá `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SECRET_KEY`, `RESEND_API_KEY` y `RESEND_FROM_EMAIL`. Pega la conexión de Neon, define credenciales de administrador únicas, crea una API key en Resend y verifica el dominio/remitente que usarás. Genera `SECRET_KEY` con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `FRONTEND_URL` apunta al sitio web. No añadas contraseñas ni claves a GitHub.
 4. Despliega el Blueprint. La API y el frontend usarán sus URLs `onrender.com` configuradas en el archivo.
 
 El catálogo es estático, pero las funciones de registro, inicio de sesión, recuperación de contraseña y administración requieren que FastAPI esté desplegada y que `VITE_API_URL` apunte a ella. Si no necesitas esas funciones, el frontend puede servirse sin la API.
@@ -50,14 +50,14 @@ El catálogo es estático, pero las funciones de registro, inicio de sesión, re
    ```
 
 4. Abre `backend/.env` y configura `DATABASE_URL` con la cadena de conexión de Neon (debe incluir `sslmode=require`), `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `SECRET_KEY`. Genera una clave segura con `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Usa una contraseña de administrador única. No compartas ni subas este archivo; está excluido de Git.
-5. Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` y `FRONTEND_URL` en `backend/.env`. El servidor SMTP debe aceptar STARTTLS en el puerto configurado; para Gmail utiliza una contraseña de aplicación, no la contraseña normal de tu cuenta.
+5. Configura `RESEND_API_KEY`, `RESEND_FROM_EMAIL` y `FRONTEND_URL` en `backend/.env`. La API key se crea en Resend y el remitente debe estar verificado en esa cuenta.
 6. Inicia FastAPI desde la carpeta `backend`:
 
    ```powershell
    python -m uvicorn app.main:app --reload
    ```
 
-Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios, `POST /usuarios/solicitar-recuperacion` envía un enlace de un solo uso válido por 30 minutos y `POST /usuarios/restablecer-contrasena` actualiza la contraseña; `POST /admin/login` autentica al administrador. El enlace solo funciona con el frontend y el SMTP configurados. Con el token Bearer, el panel permite crear usuarios en `POST /admin/usuarios` y hacer CRUD de videojuegos en `/admin/videojuegos`; `GET /videojuegos` sirve el catálogo público que aparece en el slider. Al iniciar, la API crea las tablas y carga el catálogo inicial una sola vez. Las imágenes de nuevos juegos deben proporcionarse como URL pública HTTP o HTTPS. Las respuestas nunca incluyen hashes de contraseñas.
+Si PowerShell no permite activar el entorno virtual, ejecuta `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload` desde `backend`. La documentación interactiva está en `http://127.0.0.1:8000/docs`. `POST /usuarios` registra cuentas, `POST /usuarios/login` autentica usuarios, `POST /usuarios/solicitar-recuperacion` envía un enlace de un solo uso válido por 30 minutos a través de la API HTTPS de Resend y `POST /usuarios/restablecer-contrasena` actualiza la contraseña; `POST /admin/login` autentica al administrador. La recuperación requiere una API key de Resend y un remitente verificado. Con el token Bearer, el panel permite crear usuarios en `POST /admin/usuarios` y hacer CRUD de videojuegos en `/admin/videojuegos`; `GET /videojuegos` sirve el catálogo público que aparece en el slider. Al iniciar, la API crea las tablas y carga el catálogo inicial una sola vez. Las imágenes de nuevos juegos deben proporcionarse como URL pública HTTP o HTTPS. Las respuestas nunca incluyen hashes de contraseñas.
 
 Para ejecutar las pruebas del backend desde `backend`, usa `python -m unittest discover -s tests`.
 

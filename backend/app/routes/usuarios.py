@@ -1,7 +1,6 @@
 import hashlib
 import logging
 import secrets
-import smtplib
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -129,7 +128,7 @@ def solicitar_recuperacion(
         )
         db.commit()
         raise
-    except (OSError, smtplib.SMTPException) as error:
+    except OSError as error:
         logger.exception("No se pudo enviar el correo de recuperación.")
         db.execute(
             delete(PasswordResetToken).where(

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import time
 import unittest
@@ -10,6 +11,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 from app.auth import verify_password
 from app.models import PasswordResetToken, Usuario
+from app.password_reset import send_password_reset_email
 from app.routes.usuarios import (
     PASSWORD_RESET_TOKEN_SECONDS,
     restablecer_contrasena,
@@ -23,11 +25,8 @@ class PasswordRecoveryTests(unittest.TestCase):
         self.environment = patch.dict(
             os.environ,
             {
-                "SMTP_HOST": "smtp.example.com",
-                "SMTP_PORT": "587",
-                "SMTP_USERNAME": "mailer@example.com",
-                "SMTP_PASSWORD": "test-password",
-                "SMTP_FROM_EMAIL": "mailer@example.com",
+                "RESEND_API_KEY": "test-api-key",
+                "RESEND_FROM_EMAIL": "DAZA <noreply@example.com>",
                 "FRONTEND_URL": "https://store.example.com",
             },
         )
@@ -58,6 +57,27 @@ class PasswordRecoveryTests(unittest.TestCase):
             int(time.time()) + PASSWORD_RESET_TOKEN_SECONDS - 1,
         )
         self.assertIn("Si existe una cuenta", result["message"])
+
+    def test_reset_email_is_sent_through_resend_https_api(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=None)
+
+        with patch("app.password_reset.urlopen", return_value=response) as urlopen_mock:
+            send_password_reset_email("ana@example.com", "reset-token")
+
+        request = urlopen_mock.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(request.full_url, "https://api.resend.com/emails")
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-api-key")
+        self.assertEqual(payload["from"], "DAZA <noreply@example.com>")
+        self.assertEqual(payload["to"], ["ana@example.com"])
+        self.assertIn(
+            "https://store.example.com/#recuperar-contrasena?token=reset-token",
+            payload["text"],
+        )
+        self.assertEqual(urlopen_mock.call_args.kwargs["timeout"], 15)
 
     def test_unknown_email_returns_same_message_without_sending_email(self):
         db = Mock()
