@@ -41,6 +41,35 @@ class ConfiguracionPermisos(Base):
     cliente_chatbot = Column(Boolean, nullable=False, default=True)
 
 
+class PermisosEmpleado(Base):
+    __tablename__ = "permisos_empleados"
+
+    empleado_id = Column(
+        Integer,
+        ForeignKey("empleados.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    empleado_dashboard = Column(Boolean, nullable=False, default=True)
+    empleado_pedidos = Column(Boolean, nullable=False, default=True)
+    empleado_catalogo = Column(Boolean, nullable=False, default=True)
+    empleado_clientes = Column(Boolean, nullable=False, default=True)
+    empleado_servicios = Column(Boolean, nullable=False, default=True)
+
+
+class PermisosUsuario(Base):
+    __tablename__ = "permisos_usuarios"
+
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    cliente_registro_inicio_sesion = Column(Boolean, nullable=False, default=True)
+    cliente_compras = Column(Boolean, nullable=False, default=True)
+    cliente_historial_pedidos = Column(Boolean, nullable=False, default=True)
+    cliente_chatbot = Column(Boolean, nullable=False, default=True)
+
+
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 

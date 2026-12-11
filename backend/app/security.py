@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import Empleado
-from .permissions import EMPLOYEE_PERMISSION_FIELDS, get_permission_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 ACCESS_TOKEN_MINUTES = 60
@@ -212,6 +211,9 @@ def get_current_staff(
 
 
 def require_staff_permission(permission: str):
+    from .permissions import EMPLOYEE_PERMISSION_FIELDS, get_permission_settings
+    from .models import PermisosEmpleado
+
     permission_field = EMPLOYEE_PERMISSION_FIELDS.get(permission)
     if permission_field is None:
         raise ValueError(f"Unknown employee permission: {permission}")
@@ -227,6 +229,12 @@ def require_staff_permission(permission: str):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="El administrador desactivó esta función para los empleados.",
+            )
+        account_settings = db.get(PermisosEmpleado, staff["employee"].id)
+        if account_settings is not None and not getattr(account_settings, permission_field):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="El administrador desactivó esta función para tu cuenta.",
             )
         return staff
 

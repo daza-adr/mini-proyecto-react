@@ -21,7 +21,10 @@ from ..schemas import (
     UsuarioResponse,
     UsuarioUpdate,
 )
-from ..permissions import require_customer_feature
+from ..permissions import (
+    customer_account_permission_enabled,
+    require_customer_feature,
+)
 from ..security import (
     ACCESS_TOKEN_MINUTES,
     create_user_token,
@@ -123,6 +126,15 @@ def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
             detail="Correo electrónico o contraseña incorrectos.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not customer_account_permission_enabled(
+        db,
+        usuario.id,
+        "registration_login",
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El acceso está desactivado para esta cuenta.",
+        )
 
     return {
         "access_token": create_user_token(usuario.id),
@@ -143,7 +155,11 @@ def solicitar_recuperacion(
 ):
     validate_email_configuration()
     usuario = db.scalar(select(Usuario).where(Usuario.email == datos.email))
-    if usuario is None:
+    if usuario is None or not customer_account_permission_enabled(
+        db,
+        usuario.id,
+        "registration_login",
+    ):
         return {
             "message": (
                 "Si existe una cuenta con ese correo, recibirás instrucciones "
@@ -231,6 +247,15 @@ def restablecer_contrasena(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El enlace no es válido o ya fue utilizado.",
+        )
+    if not customer_account_permission_enabled(
+        db,
+        usuario.id,
+        "registration_login",
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El acceso está desactivado para esta cuenta.",
         )
 
     usuario.password_hash = hash_password(datos.password)

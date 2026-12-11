@@ -5,13 +5,23 @@ from sqlalchemy.orm import Session
 
 from ..auth import hash_password
 from ..database import get_db
-from ..models import Empleado, Usuario, Videojuego
-from ..permissions import get_permission_settings, serialize_permissions
+from ..models import Empleado, PermisosEmpleado, PermisosUsuario, Usuario, Videojuego
+from ..permissions import (
+    CUSTOMER_PERMISSION_FIELDS,
+    EMPLOYEE_PERMISSION_FIELDS,
+    get_permission_settings,
+    serialize_account_permissions,
+    serialize_permissions,
+)
 from ..schemas import (
     AdminLogin,
     EmpleadoCreate,
     EmpleadoResponse,
     EmpleadoUpdate,
+    PermisosEmpleadoResponse,
+    PermisosEmpleadoUpdate,
+    PermisosUsuarioResponse,
+    PermisosUsuarioUpdate,
     PermisosResponse,
     PermisosUpdate,
     UsuarioAdminCreate,
@@ -99,6 +109,55 @@ def actualizar_permisos_administrador(
     return serialize_permissions(settings)
 
 
+def _obtener_usuario(db: Session, usuario_id: int) -> Usuario:
+    user = db.get(Usuario, usuario_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuario no encontrado.",
+        )
+    return user
+
+
+@router.get(
+    "/usuarios/{usuario_id}/permisos",
+    response_model=PermisosUsuarioResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def consultar_permisos_usuario(usuario_id: int, db: Session = Depends(get_db)):
+    _obtener_usuario(db, usuario_id)
+    settings = db.get(PermisosUsuario, usuario_id)
+    return serialize_account_permissions(
+        settings,
+        CUSTOMER_PERMISSION_FIELDS.values(),
+    )
+
+
+@router.patch(
+    "/usuarios/{usuario_id}/permisos",
+    response_model=PermisosUsuarioResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def actualizar_permisos_usuario(
+    usuario_id: int,
+    datos: PermisosUsuarioUpdate,
+    db: Session = Depends(get_db),
+):
+    _obtener_usuario(db, usuario_id)
+    settings = db.get(PermisosUsuario, usuario_id)
+    if settings is None:
+        settings = PermisosUsuario(usuario_id=usuario_id)
+        db.add(settings)
+    for field, value in datos.model_dump(exclude_unset=True).items():
+        setattr(settings, field, value)
+    db.commit()
+    db.refresh(settings)
+    return serialize_account_permissions(
+        settings,
+        CUSTOMER_PERMISSION_FIELDS.values(),
+    )
+
+
 def _obtener_empleado(db: Session, empleado_id: int) -> Empleado:
     employee = db.get(Empleado, empleado_id)
     if employee is None:
@@ -107,6 +166,45 @@ def _obtener_empleado(db: Session, empleado_id: int) -> Empleado:
             detail="Empleado no encontrado.",
         )
     return employee
+
+
+@router.get(
+    "/empleados/{empleado_id}/permisos",
+    response_model=PermisosEmpleadoResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def consultar_permisos_empleado(empleado_id: int, db: Session = Depends(get_db)):
+    _obtener_empleado(db, empleado_id)
+    settings = db.get(PermisosEmpleado, empleado_id)
+    return serialize_account_permissions(
+        settings,
+        EMPLOYEE_PERMISSION_FIELDS.values(),
+    )
+
+
+@router.patch(
+    "/empleados/{empleado_id}/permisos",
+    response_model=PermisosEmpleadoResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def actualizar_permisos_empleado(
+    empleado_id: int,
+    datos: PermisosEmpleadoUpdate,
+    db: Session = Depends(get_db),
+):
+    _obtener_empleado(db, empleado_id)
+    settings = db.get(PermisosEmpleado, empleado_id)
+    if settings is None:
+        settings = PermisosEmpleado(empleado_id=empleado_id)
+        db.add(settings)
+    for field, value in datos.model_dump(exclude_unset=True).items():
+        setattr(settings, field, value)
+    db.commit()
+    db.refresh(settings)
+    return serialize_account_permissions(
+        settings,
+        EMPLOYEE_PERMISSION_FIELDS.values(),
+    )
 
 
 @router.get(

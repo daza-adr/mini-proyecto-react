@@ -385,8 +385,14 @@ class PedidoEstadoUpdate(BaseModel):
     ]
 
 
+class ChatbotMensaje(BaseModel):
+    rol: Literal["user", "assistant"]
+    texto: str = Field(min_length=1, max_length=500)
+
+
 class ChatbotConsulta(BaseModel):
     pregunta: str = Field(min_length=2, max_length=500)
+    historial: list[ChatbotMensaje] = Field(default_factory=list, max_length=12)
 
     @field_validator("pregunta")
     @classmethod
@@ -497,6 +503,52 @@ class PermisosUpdate(BaseModel):
     empleado_catalogo: bool | None = None
     empleado_clientes: bool | None = None
     empleado_servicios: bool | None = None
+    cliente_registro_inicio_sesion: bool | None = None
+    cliente_compras: bool | None = None
+    cliente_historial_pedidos: bool | None = None
+    cliente_chatbot: bool | None = None
+
+    @model_validator(mode="after")
+    def requiere_algun_permiso(self):
+        if not self.model_fields_set:
+            raise ValueError("Debes enviar al menos un permiso para actualizar.")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Los permisos no pueden ser nulos.")
+        return self
+
+
+class PermisosEmpleadoResponse(BaseModel):
+    empleado_dashboard: bool
+    empleado_pedidos: bool
+    empleado_catalogo: bool
+    empleado_clientes: bool
+    empleado_servicios: bool
+
+
+class PermisosEmpleadoUpdate(BaseModel):
+    empleado_dashboard: bool | None = None
+    empleado_pedidos: bool | None = None
+    empleado_catalogo: bool | None = None
+    empleado_clientes: bool | None = None
+    empleado_servicios: bool | None = None
+
+    @model_validator(mode="after")
+    def requiere_algun_permiso(self):
+        if not self.model_fields_set:
+            raise ValueError("Debes enviar al menos un permiso para actualizar.")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Los permisos no pueden ser nulos.")
+        return self
+
+
+class PermisosUsuarioResponse(BaseModel):
+    cliente_registro_inicio_sesion: bool
+    cliente_compras: bool
+    cliente_historial_pedidos: bool
+    cliente_chatbot: bool
+
+
+class PermisosUsuarioUpdate(BaseModel):
     cliente_registro_inicio_sesion: bool | None = None
     cliente_compras: bool | None = None
     cliente_historial_pedidos: bool | None = None

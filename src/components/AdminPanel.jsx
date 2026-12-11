@@ -3,6 +3,7 @@ import brandLogo from '../assets/daza-gamestore-logo.png';
 import { documentTypeLabels, documentTypes } from '../constants/documents.js';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminOrders from './AdminOrders.jsx';
+import AccountPermissionEditor from './AccountPermissionEditor.jsx';
 import EmployeeManagement from './EmployeeManagement.jsx';
 import PermissionSettings from './PermissionSettings.jsx';
 import ServiceManagement from './ServiceManagement.jsx';
@@ -309,6 +310,7 @@ export default function AdminPanel({
   const [activeTab, setActiveTab] = useState('dashboard');
   const [userForm, setUserForm] = useState(null);
   const [editingUserId, setEditingUserId] = useState(null);
+  const [expandedUserId, setExpandedUserId] = useState(null);
   const [gameForm, setGameForm] = useState(null);
   const [editingGame, setEditingGame] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -743,6 +745,18 @@ export default function AdminPanel({
                       >
                         Editar
                       </button>
+                      {isAdmin && (
+                        <button
+                          className="admin-secondary-button"
+                          type="button"
+                          onClick={() => setExpandedUserId((current) => (
+                            current === user.id ? null : user.id
+                          ))}
+                          disabled={isLoading}
+                        >
+                          {expandedUserId === user.id ? 'Ocultar permisos' : 'Permisos'}
+                        </button>
+                      )}
                       <button
                         className="admin-danger-button"
                         type="button"
@@ -767,6 +781,15 @@ export default function AdminPanel({
                       <dd>{user.direccion || '—'}</dd>
                     </div>
                   </dl>
+                  {isAdmin && expandedUserId === user.id && (
+                    <AccountPermissionEditor
+                      accountId={user.id}
+                      accountType="customer"
+                      token={token}
+                      globalPermissions={permissions}
+                      onLogout={onLogout}
+                    />
+                  )}
                 </article>
               ))}
               <AdminPagination

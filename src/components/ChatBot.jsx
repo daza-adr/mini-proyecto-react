@@ -116,7 +116,16 @@ export default function ChatBot({ userSession, onLogout }) {
         response = await fetch(`${apiUrl}/chatbot/consultas`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ pregunta: trimmedQuestion }),
+          body: JSON.stringify({
+            pregunta: trimmedQuestion,
+            historial: messages
+              .filter((item) => item.role === 'user' || item.role === 'assistant')
+              .slice(-12)
+              .map((item) => ({
+                rol: item.role,
+                texto: item.text,
+              })),
+          }),
         });
       } catch (error) {
         if (error instanceof TypeError) {
@@ -261,7 +270,10 @@ export default function ChatBot({ userSession, onLogout }) {
               Enviar
             </button>
           </form>
-          <p className="chatbot-disclaimer">Asistente automático. Verifica precios y disponibilidad con el equipo.</p>
+          <p className="chatbot-disclaimer">
+            Asistente automático. Las preguntas generales pueden procesarse con Gemini; no escribas contraseñas ni datos sensibles.
+            Verifica precios y disponibilidad con el equipo.
+          </p>
         </section>
       )}
 

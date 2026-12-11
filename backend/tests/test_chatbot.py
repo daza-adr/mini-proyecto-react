@@ -1,6 +1,9 @@
 import os
+import json
 import unittest
 from datetime import datetime, timezone
+from io import BytesIO
+from unittest.mock import patch
 
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
@@ -10,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import OrdenPago, Servicio, Usuario, Videojuego
 from app.routes.chatbot import consultar_preguntas_frecuentes, procesar_consulta
+from fastapi import HTTPException
 from app.schemas import ChatbotConsulta
 
 
@@ -136,6 +140,75 @@ class ChatbotRouteTests(unittest.TestCase):
         self.assertIn("cuenta autenticada", result["respuesta"])
         self.assertNotIn("ana-approved", result["respuesta"])
         self.assertNotIn("luis-pending", result["respuesta"])
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"})
+    @patch("app.routes.chatbot.urlopen")
+    def test_unmatched_question_uses_gemini_without_account_or_order_data(self, mocked_urlopen):
+        mocked_urlopen.return_value = BytesIO(
+            b'{"candidates":[{"content":{"parts":[{"text":"La materia oscura es un tema de cosmologia."}]}}]}',
+        )
+
+        result = procesar_consulta(
+            ChatbotConsulta(pregunta="¿Qué es la materia oscura?"),
+            usuario_id=7,
+            db=self.db,
+        )
+
+        self.assertIn("materia oscura", result["respuesta"])
+        request = mocked_urlopen.call_args.args[0]
+        self.assertIn("key=test-key", request.full_url)
+        self.assertEqual(
+            json.loads(request.data)["contents"],
+            [{"role": "user", "parts": [{"text": "¿Qué es la materia oscura?"}]}],
+        )
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"})
+    @patch("app.routes.chatbot.urlopen")
+    def test_unmatched_question_sends_recent_conversation_context(self, mocked_urlopen):
+        mocked_urlopen.return_value = BytesIO(
+            b'{"candidates":[{"content":{"parts":[{"text":"Claro, puedo continuar explicandolo."}]}}]}',
+        )
+
+        result = procesar_consulta(
+            ChatbotConsulta(
+                pregunta="¿Puedes explicarlo más?",
+                historial=[
+                    {"rol": "user", "texto": "¿Qué son los agujeros negros?"},
+                    {"rol": "assistant", "texto": "Son regiones donde la gravedad es muy intensa."},
+                ],
+            ),
+            usuario_id=None,
+            db=self.db,
+        )
+
+        self.assertIn("continuar", result["respuesta"])
+        request = mocked_urlopen.call_args.args[0]
+        contents = json.loads(request.data)["contents"]
+        self.assertEqual(contents[0]["role"], "user")
+        self.assertEqual(contents[1]["role"], "model")
+        self.assertEqual(contents[2]["role"], "user")
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_unmatched_question_reports_when_gemini_is_not_configured(self):
+        with self.assertRaises(HTTPException) as error:
+            procesar_consulta(
+                ChatbotConsulta(pregunta="¿Qué es la materia oscura?"),
+                usuario_id=None,
+                db=self.db,
+            )
+
+        self.assertEqual(error.exception.status_code, 503)
+
+    @patch("app.routes.chatbot.urlopen")
+    def test_programmed_answer_does_not_call_gemini(self, mocked_urlopen):
+        result = procesar_consulta(
+            ChatbotConsulta(pregunta="¿Cuál es el precio de Astro Bot?"),
+            usuario_id=None,
+            db=self.db,
+        )
+
+        self.assertIn("Astro Bot", result["respuesta"])
+        mocked_urlopen.assert_not_called()
 
 
 if __name__ == "__main__":

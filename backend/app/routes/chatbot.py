@@ -1,7 +1,11 @@
 import json
+import logging
+import os
 import re
 import unicodedata
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -14,6 +18,7 @@ from ..schemas import ChatbotConsulta, ChatbotRespuesta
 from ..security import get_optional_current_user
 
 router = APIRouter(prefix="/chatbot", tags=["chatbot"])
+logger = logging.getLogger(__name__)
 
 WHATSAPP_PHONE = "573243628343"
 STORE_LOCATION_URL = (
@@ -237,6 +242,90 @@ def _order_answer(
     )
 
 
+def _general_answer(question: str, history: list | None = None) -> dict:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="El chat libre no está configurado. Contacta al administrador.",
+        )
+
+    model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    endpoint = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{quote(model, safe='')}:generateContent"
+    )
+    contents = []
+    for item in history or []:
+        role = "model" if item.rol == "assistant" else "user"
+        text = item.texto.strip()
+        if text:
+            contents.append({"role": role, "parts": [{"text": text}]})
+    contents.append({"role": "user", "parts": [{"text": question}]})
+
+    payload = {
+        "systemInstruction": {
+            "parts": [{
+                "text": (
+                    "Eres el asistente de DAZA GameStore. Responde en español, "
+                    "de forma clara, amable y breve. Puedes conversar sobre "
+                    "temas generales y mantener el contexto de esta conversación. "
+                    "No inventes precios, disponibilidad, "
+                    "pedidos, políticas ni datos comerciales de la tienda; "
+                    "indica que no tienes esa información y sugiere contactar "
+                    "al equipo."
+                ),
+            }],
+        },
+        "contents": contents,
+        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 512},
+    }
+    request = Request(
+        f"{endpoint}?key={quote(api_key, safe='')}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urlopen(request, timeout=15) as response:
+            result = json.loads(response.read())
+    except HTTPError as error:
+        logger.error("Gemini rechazó la consulta (HTTP %s).", error.code)
+        error.close()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="El servicio de chat no pudo procesar la consulta.",
+        ) from error
+    except (URLError, TimeoutError, OSError) as error:
+        logger.exception("No se pudo conectar con el servicio de chat.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="No fue posible conectar con el servicio de chat. Inténtalo más tarde.",
+        ) from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        logger.exception("Gemini devolvió una respuesta JSON no válida.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="El servicio de chat devolvió una respuesta no válida.",
+        ) from error
+
+    try:
+        answer = result["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        logger.error("Gemini devolvió una respuesta sin texto.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="El servicio de chat no devolvió una respuesta utilizable.",
+        ) from error
+    if not answer:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="El servicio de chat devolvió una respuesta vacía.",
+        )
+    return _response(answer[:4000])
+
+
 @router.get(
     "/faqs",
     dependencies=[Depends(require_customer_feature("chatbot"))],
@@ -313,8 +402,4 @@ def procesar_consulta(
     ):
         return _product_answer(question, db)
 
-    return _response(
-        "No entendí bien tu consulta. Puedo ayudarte con productos, servicios, pagos, compras, contacto o el estado de tus pedidos.",
-        "Consultar por WhatsApp",
-        _whatsapp_link(f"Hola, DAZA GameStore. Necesito ayuda con: {question}"),
-    )
+    return _general_answer(question, datos.historial)

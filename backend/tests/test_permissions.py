@@ -9,11 +9,24 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.database import Base
-from app.models import Empleado
+from app.models import Empleado, PermisosEmpleado, PermisosUsuario, Usuario
 from app.permissions import require_customer_feature
-from app.routes.admin import actualizar_permisos_administrador, consultar_permisos_administrador
+from app.routes.admin import (
+    actualizar_permisos_administrador,
+    actualizar_permisos_empleado,
+    actualizar_permisos_usuario,
+    consultar_permisos_administrador,
+    consultar_permisos_empleado,
+    consultar_permisos_usuario,
+)
 from app.routes.empleados import crear_empleado, iniciar_sesion_empleado
-from app.schemas import EmpleadoLogin, PermisosUpdate, UsuarioAdminCreate
+from app.schemas import (
+    EmpleadoLogin,
+    PermisosEmpleadoUpdate,
+    PermisosUpdate,
+    PermisosUsuarioUpdate,
+    UsuarioAdminCreate,
+)
 from app.security import (
     create_admin_token,
     create_employee_token,
@@ -109,7 +122,30 @@ class FeaturePermissionTests(unittest.TestCase):
         settings = SimpleNamespace(cliente_compras=False)
         with patch("app.permissions.get_permission_settings", return_value=settings):
             with self.assertRaises(HTTPException) as error:
-                feature_check(Mock())
+                feature_check(Mock(), None)
+
+        self.assertEqual(error.exception.status_code, 403)
+
+    def test_employee_can_have_an_individual_permission_disabled(self):
+        permission_check = require_staff_permission("catalog")
+        staff = {"role": "employee", "employee": SimpleNamespace(id=12)}
+        db = Mock()
+        db.get.return_value = SimpleNamespace(empleado_catalogo=False)
+        settings = SimpleNamespace(empleado_catalogo=True)
+        with patch("app.permissions.get_permission_settings", return_value=settings):
+            with self.assertRaises(HTTPException) as error:
+                permission_check(staff, db)
+
+        self.assertEqual(error.exception.status_code, 403)
+
+    def test_customer_can_have_an_individual_feature_disabled(self):
+        feature_check = require_customer_feature("shopping")
+        db = Mock()
+        db.get.return_value = SimpleNamespace(cliente_compras=False)
+        settings = SimpleNamespace(cliente_compras=True)
+        with patch("app.permissions.get_permission_settings", return_value=settings):
+            with self.assertRaises(HTTPException) as error:
+                feature_check(db, 7)
 
         self.assertEqual(error.exception.status_code, 403)
 
@@ -144,6 +180,48 @@ class PermissionPersistenceTests(unittest.TestCase):
             self.assertFalse(updated["cliente_compras"])
             self.assertFalse(reloaded["cliente_compras"])
             self.assertTrue(reloaded["empleado_dashboard"])
+        finally:
+            engine.dispose()
+
+    def test_account_permission_endpoints_persist_employee_and_customer_settings(self):
+        engine = create_engine("sqlite+pysqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        try:
+            with Session(engine) as db:
+                employee = Empleado(
+                    nombre="Equipo",
+                    email="staff@example.com",
+                    password_hash="hash",
+                )
+                user = Usuario(
+                    nombre="Cliente",
+                    email="client@example.com",
+                    password_hash="hash",
+                )
+                db.add_all([employee, user])
+                db.commit()
+
+                default_employee = consultar_permisos_empleado(employee.id, db)
+                updated_employee = actualizar_permisos_empleado(
+                    employee.id,
+                    PermisosEmpleadoUpdate(empleado_catalogo=False),
+                    db,
+                )
+                reloaded_employee = consultar_permisos_empleado(employee.id, db)
+                updated_user = actualizar_permisos_usuario(
+                    user.id,
+                    PermisosUsuarioUpdate(cliente_compras=False),
+                    db,
+                )
+                reloaded_user = consultar_permisos_usuario(user.id, db)
+
+            self.assertTrue(default_employee["empleado_catalogo"])
+            self.assertFalse(updated_employee["empleado_catalogo"])
+            self.assertFalse(reloaded_employee["empleado_catalogo"])
+            self.assertTrue(reloaded_employee["empleado_pedidos"])
+            self.assertFalse(updated_user["cliente_compras"])
+            self.assertFalse(reloaded_user["cliente_compras"])
+            self.assertTrue(reloaded_user["cliente_chatbot"])
         finally:
             engine.dispose()
 

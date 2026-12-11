@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AccountPermissionEditor from './AccountPermissionEditor.jsx';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -23,15 +24,21 @@ async function adminRequest(token, path, options = {}) {
 
 export default function EmployeeManagement({ token, onLogout }) {
   const [employees, setEmployees] = useState([]);
+  const [globalPermissions, setGlobalPermissions] = useState(null);
+  const [expandedEmployeeId, setExpandedEmployeeId] = useState(null);
   const [form, setForm] = useState({ nombre: '', email: '', password: '' });
   const [message, setMessage] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isCurrent = true;
-    adminRequest(token, '/admin/empleados')
-      .then((result) => {
+    Promise.all([
+      adminRequest(token, '/admin/empleados'),
+      adminRequest(token, '/admin/permisos'),
+    ])
+      .then(([result, permissionResult]) => {
         if (isCurrent) setEmployees(result);
+        if (isCurrent) setGlobalPermissions(permissionResult);
       })
       .catch((error) => {
         if (!isCurrent) return;
@@ -92,7 +99,7 @@ export default function EmployeeManagement({ token, onLogout }) {
       <div className="admin-toolbar">
         <div>
           <h3 id="employee-management-title">Cuentas de empleado</h3>
-          <p>Los permisos son comunes para todos los empleados y se configuran en Permisos.</p>
+          <p>Los permisos globales se configuran en Permisos; aquí puedes restringirlos para cada empleado.</p>
         </div>
       </div>
       {message && (
@@ -157,6 +164,24 @@ export default function EmployeeManagement({ token, onLogout }) {
                   Eliminar
                 </button>
               </div>
+              <button
+                className="admin-secondary-button"
+                type="button"
+                onClick={() => setExpandedEmployeeId((current) => (
+                  current === employee.id ? null : employee.id
+                ))}
+              >
+                {expandedEmployeeId === employee.id ? 'Ocultar permisos' : 'Permisos individuales'}
+              </button>
+              {expandedEmployeeId === employee.id && globalPermissions && (
+                <AccountPermissionEditor
+                  accountId={employee.id}
+                  accountType="employee"
+                  token={token}
+                  globalPermissions={globalPermissions}
+                  onLogout={onLogout}
+                />
+              )}
             </article>
           ))}
         </div>
