@@ -7,6 +7,11 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
+from sqlalchemy.orm import Session
+
+from .database import get_db
+from .models import Empleado
+from .permissions import EMPLOYEE_PERMISSION_FIELDS, get_permission_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 ACCESS_TOKEN_MINUTES = 60
@@ -45,6 +50,15 @@ def create_user_token(user_id: int) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES)
     return jwt.encode(
         {"sub": str(user_id), "role": "user", "exp": expires_at},
+        _secret_key(),
+        algorithm="HS256",
+    )
+
+
+def create_employee_token(employee_id: int) -> str:
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES)
+    return jwt.encode(
+        {"sub": str(employee_id), "role": "employee", "exp": expires_at},
         _secret_key(),
         algorithm="HS256",
     )
@@ -108,6 +122,115 @@ def get_current_admin(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return username
+
+
+def get_current_employee(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    db: Session = Depends(get_db),
+) -> Empleado:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Debes iniciar sesión como empleado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            _secret_key(),
+            algorithms=["HS256"],
+        )
+    except InvalidTokenError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión de empleado no es válida o ha caducado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    employee_id = payload.get("sub")
+    if payload.get("role") != "employee" or not isinstance(employee_id, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión no pertenece a una cuenta de empleado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        parsed_employee_id = int(employee_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión de empleado no es válida.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+    employee = db.get(Empleado, parsed_employee_id)
+    if employee is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La cuenta de empleado ya no está disponible.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return employee
+
+
+def get_current_staff(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    if credentials is None:
+        get_current_admin(credentials)
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            _secret_key(),
+            algorithms=["HS256"],
+        )
+    except InvalidTokenError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión no es válida o ha caducado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    if payload.get("role") == "admin":
+        return {"role": "admin", "username": get_current_admin(credentials)}
+    if payload.get("role") == "employee":
+        employee = get_current_employee(credentials, db)
+        return {"role": "employee", "employee": employee}
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="La sesión no pertenece al equipo de administración.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def require_staff_permission(permission: str):
+    permission_field = EMPLOYEE_PERMISSION_FIELDS.get(permission)
+    if permission_field is None:
+        raise ValueError(f"Unknown employee permission: {permission}")
+
+    def dependency(
+        staff: dict = Depends(get_current_staff),
+        db: Session = Depends(get_db),
+    ) -> dict[str, object]:
+        if staff["role"] == "admin":
+            return staff
+        settings = get_permission_settings(db)
+        if not getattr(settings, permission_field):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="El administrador desactivó esta función para los empleados.",
+            )
+        return staff
+
+    return dependency
 
 
 def get_current_user(

@@ -63,7 +63,7 @@ export default function UserLogin({
         </div>
         {adminSessionActive ? (
           <p role="status">
-            Hay una sesión de administrador activa. Ciérrala antes de iniciar sesión como usuario.
+            Hay una sesión de administración activa. Ciérrala antes de iniciar sesión como usuario.
             {' '}<a href="#administracion">Ir a administración</a>
           </p>
         ) : userSession ? (

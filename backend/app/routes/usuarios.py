@@ -21,7 +21,12 @@ from ..schemas import (
     UsuarioResponse,
     UsuarioUpdate,
 )
-from ..security import ACCESS_TOKEN_MINUTES, create_user_token, get_current_admin
+from ..permissions import require_customer_feature
+from ..security import (
+    ACCESS_TOKEN_MINUTES,
+    create_user_token,
+    require_staff_permission,
+)
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 logger = logging.getLogger(__name__)
@@ -89,6 +94,7 @@ def _guardar_usuario(db: Session, usuario: Usuario) -> Usuario:
     "",
     response_model=UsuarioResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_customer_feature("registration_login"))],
 )
 def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
     usuario = Usuario(
@@ -105,7 +111,10 @@ def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
     return _guardar_usuario(db, usuario)
 
 
-@router.post("/login")
+@router.post(
+    "/login",
+    dependencies=[Depends(require_customer_feature("registration_login"))],
+)
 def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
     usuario = db.scalar(select(Usuario).where(Usuario.email == datos.email))
     if usuario is None or not verify_password(datos.password, usuario.password_hash):
@@ -123,7 +132,11 @@ def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/solicitar-recuperacion", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/solicitar-recuperacion",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_customer_feature("registration_login"))],
+)
 def solicitar_recuperacion(
     datos: PasswordResetRequest,
     db: Session = Depends(get_db),
@@ -184,7 +197,10 @@ def solicitar_recuperacion(
     }
 
 
-@router.post("/restablecer-contrasena")
+@router.post(
+    "/restablecer-contrasena",
+    dependencies=[Depends(require_customer_feature("registration_login"))],
+)
 def restablecer_contrasena(
     datos: PasswordResetConfirm,
     db: Session = Depends(get_db),
@@ -226,7 +242,7 @@ def restablecer_contrasena(
 @router.get(
     "",
     response_model=list[UsuarioResponse],
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def listar_usuarios(db: Session = Depends(get_db)):
     return db.scalars(select(Usuario).order_by(Usuario.id)).all()
@@ -235,7 +251,7 @@ def listar_usuarios(db: Session = Depends(get_db)):
 @router.get(
     "/{usuario_id}",
     response_model=UsuarioResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def ver_usuario(usuario_id: int, db: Session = Depends(get_db)):
     return _obtener_usuario(db, usuario_id)
@@ -244,7 +260,7 @@ def ver_usuario(usuario_id: int, db: Session = Depends(get_db)):
 @router.put(
     "/{usuario_id}",
     response_model=UsuarioResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def reemplazar_usuario(
     usuario_id: int,
@@ -266,7 +282,7 @@ def reemplazar_usuario(
 @router.patch(
     "/{usuario_id}",
     response_model=UsuarioResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def editar_usuario(
     usuario_id: int,
@@ -299,7 +315,7 @@ def editar_usuario(
 @router.delete(
     "/{usuario_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def eliminar_usuario(usuario_id: int, db: Session = Depends(get_db)):
     usuario = _obtener_usuario(db, usuario_id)

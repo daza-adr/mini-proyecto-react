@@ -2,8 +2,17 @@ import { useEffect, useState } from 'react';
 import { STORE_NAME, WHATSAPP_LINK } from '../constants/store.js';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 
-export default function Header({ activeSession, onLogout, cartCount = 0 }) {
+export default function Header({
+  activeSession,
+  onLogout,
+  cartCount = 0,
+  permissions,
+}) {
   const isAdmin = activeSession?.role === 'Administrador';
+  const isEmployee = activeSession?.role === 'Empleado';
+  const isStaff = isAdmin || isEmployee;
+  const customerLoginEnabled = permissions?.cliente_registro_inicio_sesion !== false;
+  const shoppingEnabled = permissions?.cliente_compras !== false;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -19,7 +28,7 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
     };
   }, []);
 
-  if (isAdmin) {
+  if (isStaff) {
     return (
       <aside
         className="sidebar admin-sidebar has-session"
@@ -48,11 +57,11 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
           <a href="#inicio" onClick={() => setIsMenuOpen(false)}><span className="nav-code">01</span><span>Inicio</span></a>
           <a href="#catalogo" onClick={() => setIsMenuOpen(false)}><span className="nav-code">02</span><span>Catálogo PS5</span></a>
           <a href="#quienes-somos" onClick={() => setIsMenuOpen(false)}><span className="nav-code">03</span><span>Quiénes somos</span></a>
-          <a href="#administracion" onClick={() => setIsMenuOpen(false)}><span className="nav-code">04</span><span>Administración</span></a>
+          <a href="#administracion" onClick={() => setIsMenuOpen(false)}><span className="nav-code">04</span><span>{isAdmin ? 'Administración' : 'Panel de empleado'}</span></a>
         </nav>
         <div className="sidebar-session" aria-label="Sesión activa">
           <div className="sidebar-session-info">
-            <p>Sesión activa · Administrador</p>
+            <p>Sesión activa · {isAdmin ? 'Administrador' : 'Empleado'}</p>
             <strong>{activeSession.name}</strong>
           </div>
           <button type="button" onClick={() => { setIsMenuOpen(false); onLogout(); }}>Cerrar sesión</button>
@@ -94,10 +103,11 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
           <a href="#catalogo" onClick={() => setIsMenuOpen(false)}>Catálogo PS5</a>
           <a href="#productos" onClick={() => setIsMenuOpen(false)}>Productos</a>
           <a href="#servicios" onClick={() => setIsMenuOpen(false)}>Servicios</a>
-          <a className="cart-nav-link" href="#carrito" onClick={() => setIsMenuOpen(false)}>
+          {shoppingEnabled && <a className="cart-nav-link" href="#carrito" onClick={() => setIsMenuOpen(false)}>
             Carrito <span aria-label={`${cartCount} productos`}>{cartCount}</span>
-          </a>
-          {activeSession?.role === 'Usuario' && (
+          </a>}
+          {activeSession?.role === 'Usuario'
+            && permissions?.cliente_historial_pedidos !== false && (
             <a href="#mis-pedidos" onClick={() => setIsMenuOpen(false)}>Mis pedidos</a>
           )}
           <a href="#quienes-somos" onClick={() => setIsMenuOpen(false)}>Quiénes somos</a>
@@ -112,13 +122,13 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
               </span>
               <button type="button" onClick={() => { setIsMenuOpen(false); onLogout(); }}>Cerrar sesión</button>
             </>
-          ) : (
+          ) : customerLoginEnabled ? (
             <>
               <a href="#registro" onClick={() => setIsMenuOpen(false)}>Crear cuenta</a>
               <a className="top-navbar-login" href="#login" onClick={() => setIsMenuOpen(false)}>Entrar</a>
             </>
-          )}
-          {activeSession?.role !== 'Administrador' && (
+          ) : null}
+          {!isStaff && (
             <a
               href="#administracion"
               aria-label="Iniciar sesión como administrador"
@@ -126,6 +136,9 @@ export default function Header({ activeSession, onLogout, cartCount = 0 }) {
             >
               Admin
             </a>
+          )}
+          {!isStaff && (
+            <a href="#empleado-login" onClick={() => setIsMenuOpen(false)}>Empleado</a>
           )}
         </nav>
       </div>

@@ -101,6 +101,10 @@ class UsuarioCreate(BaseModel):
         return _validate_password_requirements(value)
 
 
+class UsuarioAdminCreate(UsuarioCreate):
+    acepta_tratamiento_datos: Literal[True] = True
+
+
 class UsuarioUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=2, max_length=30)
     apellido: str | None = Field(default=None, min_length=2, max_length=30)
@@ -397,3 +401,111 @@ class ChatbotRespuesta(BaseModel):
     respuesta: str
     accion_texto: str | None = None
     accion_url: str | None = None
+
+
+class EmpleadoLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=72)
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+
+class EmpleadoCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=60)
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+    @field_validator("nombre")
+    @classmethod
+    def nombre_no_vacio(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("El nombre debe tener al menos 2 caracteres.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def validar_password(cls, value: str) -> str:
+        return _validate_password_requirements(value)
+
+
+class EmpleadoUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=2, max_length=60)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=8)
+
+    @field_validator("nombre")
+    @classmethod
+    def validar_nombre(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("El nombre no puede ser nulo.")
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("El nombre debe tener al menos 2 caracteres.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: EmailStr | None) -> str:
+        if value is None:
+            raise ValueError("El correo no puede ser nulo.")
+        return str(value).strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def validar_password(cls, value: str | None) -> str:
+        return _validate_password_requirements(value)
+
+    @model_validator(mode="after")
+    def requiere_algun_campo(self):
+        if not self.model_fields_set:
+            raise ValueError("Debes enviar al menos un campo para actualizar.")
+        return self
+
+
+class EmpleadoResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    email: EmailStr
+
+
+class PermisosResponse(BaseModel):
+    empleado_dashboard: bool
+    empleado_pedidos: bool
+    empleado_catalogo: bool
+    empleado_clientes: bool
+    empleado_servicios: bool
+    cliente_registro_inicio_sesion: bool
+    cliente_compras: bool
+    cliente_historial_pedidos: bool
+    cliente_chatbot: bool
+
+
+class PermisosUpdate(BaseModel):
+    empleado_dashboard: bool | None = None
+    empleado_pedidos: bool | None = None
+    empleado_catalogo: bool | None = None
+    empleado_clientes: bool | None = None
+    empleado_servicios: bool | None = None
+    cliente_registro_inicio_sesion: bool | None = None
+    cliente_compras: bool | None = None
+    cliente_historial_pedidos: bool | None = None
+    cliente_chatbot: bool | None = None
+
+    @model_validator(mode="after")
+    def requiere_algun_permiso(self):
+        if not self.model_fields_set:
+            raise ValueError("Debes enviar al menos un permiso para actualizar.")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Los permisos no pueden ser nulos.")
+        return self

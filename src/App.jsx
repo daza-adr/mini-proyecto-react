@@ -4,6 +4,7 @@ import Videojuegos from './components/Videojuegos.jsx';
 import RegistrationForm from './components/RegistrationForm.jsx';
 import AdminLogin from './components/AdminLogin.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
+import EmployeeLogin from './components/EmployeeLogin.jsx';
 import UserLogin from './components/UserLogin.jsx';
 import QuienesSomos from './components/QuienesSomos.jsx';
 import PasswordRecovery from './components/PasswordRecovery.jsx';
@@ -22,7 +23,20 @@ import { useCallback, useEffect, useState } from 'react';
 const adminTokenStorageKey = 'adminAccessToken';
 const adminUsernameStorageKey = 'adminUsername';
 const userSessionStorageKey = 'userSession';
+const employeeSessionStorageKey = 'employeeSession';
 const cartStorageKey = 'dazaStoreCart';
+const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const defaultPermissions = {
+  empleado_dashboard: true,
+  empleado_pedidos: true,
+  empleado_catalogo: true,
+  empleado_clientes: true,
+  empleado_servicios: true,
+  cliente_registro_inicio_sesion: true,
+  cliente_compras: true,
+  cliente_historial_pedidos: true,
+  cliente_chatbot: true,
+};
 
 function getSectionFromHash() {
   if (new URLSearchParams(window.location.search).has('id')) return '#pago-resultado';
@@ -38,12 +52,14 @@ export default function App() {
       && (
         sessionStorage.getItem(userSessionStorageKey)
         || localStorage.getItem(userSessionStorageKey)
+        || sessionStorage.getItem(employeeSessionStorageKey)
       )
     ) {
       sessionStorage.removeItem(adminTokenStorageKey);
       sessionStorage.removeItem(adminUsernameStorageKey);
       sessionStorage.removeItem(userSessionStorageKey);
       localStorage.removeItem(userSessionStorageKey);
+      sessionStorage.removeItem(employeeSessionStorageKey);
       return null;
     }
     if (!storedAdminToken) sessionStorage.removeItem(adminUsernameStorageKey);
@@ -87,6 +103,30 @@ export default function App() {
       return null;
     }
   });
+  const [employeeSession, setEmployeeSession] = useState(() => {
+    if (sessionStorage.getItem(adminTokenStorageKey)) return null;
+    const storedSession = sessionStorage.getItem(employeeSessionStorageKey);
+    if (!storedSession) return null;
+    try {
+      const session = JSON.parse(storedSession);
+      if (
+        typeof session?.access_token !== 'string'
+        || typeof session?.employee?.nombre !== 'string'
+        || typeof session?.employee?.email !== 'string'
+        || !Number.isFinite(session?.expires_at)
+        || session.expires_at <= Date.now()
+      ) {
+        sessionStorage.removeItem(employeeSessionStorageKey);
+        return null;
+      }
+      return session;
+    } catch {
+      sessionStorage.removeItem(employeeSessionStorageKey);
+      return null;
+    }
+  });
+  const [permissions, setPermissions] = useState(null);
+  const [permissionsError, setPermissionsError] = useState('');
   const [section, setSection] = useState(getSectionFromHash);
   const [cart, setCart] = useState(() => {
     try {
@@ -111,6 +151,32 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(cartStorageKey, JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    let isCurrent = true;
+    fetch(`${apiUrl}/configuracion`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof result?.detail === 'string'
+            ? result.detail
+            : 'No se pudieron consultar las funciones disponibles.');
+        }
+        return result;
+      })
+      .then((result) => {
+        if (!isCurrent) return;
+        setPermissions(result);
+        setPermissionsError('');
+      })
+      .catch((error) => {
+        if (!isCurrent) return;
+        setPermissionsError(error.message);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   function addToCart(product, requestedQuantity = 1) {
     const cartKey = String(product.id || slugifyProductName(product.name));
@@ -175,8 +241,24 @@ export default function App() {
     return () => window.clearTimeout(timeoutId);
   }, [userSession?.expires_at]);
 
+  useEffect(() => {
+    const expiresAt = employeeSession?.expires_at;
+    if (!Number.isFinite(expiresAt)) return undefined;
+    const expireSession = () => {
+      sessionStorage.removeItem(employeeSessionStorageKey);
+      setEmployeeSession(null);
+    };
+    const remainingTime = expiresAt - Date.now();
+    if (remainingTime <= 0) {
+      expireSession();
+      return undefined;
+    }
+    const timeoutId = window.setTimeout(expireSession, remainingTime);
+    return () => window.clearTimeout(timeoutId);
+  }, [employeeSession?.expires_at]);
+
   function handleAdminLogin(accessToken, username) {
-    if (userSession) return;
+    if (userSession || employeeSession) return;
     sessionStorage.setItem(adminTokenStorageKey, accessToken);
     sessionStorage.setItem(adminUsernameStorageKey, username);
     setAdminToken(accessToken);
@@ -184,16 +266,29 @@ export default function App() {
     window.location.hash = '#inicio';
   }
 
-  function handleAdminLogout() {
+  const handleAdminLogout = useCallback(() => {
     sessionStorage.removeItem(adminTokenStorageKey);
     sessionStorage.removeItem(adminUsernameStorageKey);
     setAdminToken(null);
     setAdminUsername(null);
     window.location.hash = '#inicio';
+  }, []);
+
+  function handleEmployeeLogin(session) {
+    if (userSession || adminToken) return;
+    sessionStorage.setItem(employeeSessionStorageKey, JSON.stringify(session));
+    setEmployeeSession(session);
+    window.location.hash = '#administracion';
   }
 
+  const handleEmployeeLogout = useCallback(() => {
+    sessionStorage.removeItem(employeeSessionStorageKey);
+    setEmployeeSession(null);
+    window.location.hash = '#inicio';
+  }, []);
+
   function handleUserLogin(session, rememberSession) {
-    if (adminToken) return;
+    if (adminToken || employeeSession) return;
     const storage = rememberSession ? localStorage : sessionStorage;
     const otherStorage = rememberSession ? sessionStorage : localStorage;
     storage.setItem(userSessionStorageKey, JSON.stringify(session));
@@ -213,13 +308,24 @@ export default function App() {
 
   const activeSession = adminToken
     ? { role: 'Administrador', name: adminUsername || 'Administrador' }
-    : userSession
+    : employeeSession
+      ? {
+        role: 'Empleado',
+        name: employeeSession.employee.nombre,
+        detail: employeeSession.employee.email,
+      }
+      : userSession
       ? {
         role: 'Usuario',
         name: [userSession.user.nombre, userSession.user.apellido].filter(Boolean).join(' '),
         detail: userSession.user.email,
       }
       : null;
+  const staffToken = adminToken || employeeSession?.access_token;
+  const customerLoginEnabled = permissions?.cliente_registro_inicio_sesion !== false;
+  const shoppingEnabled = permissions?.cliente_compras !== false;
+  const orderHistoryEnabled = permissions?.cliente_historial_pedidos !== false;
+  const chatbotEnabled = permissions?.cliente_chatbot !== false;
   const productRouteKey = section.startsWith('#producto/') ? section.slice('#producto/'.length) : '';
   const isShopPage = ['#productos', '#servicios', '#carrito', '#checkout', '#pago-resultado', '#mis-pedidos'].includes(section)
     || Boolean(productRouteKey);
@@ -231,54 +337,104 @@ export default function App() {
   const orderReference = new URLSearchParams(hashQuery).get('id') || '';
 
   return (
-    <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}${viewportLocked ? ' viewport-locked' : ''}`}>
+    <div className={`app${staffToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}${viewportLocked ? ' viewport-locked' : ''}`}>
       <Header
         activeSession={activeSession}
-        onLogout={adminToken ? handleAdminLogout : handleUserLogout}
+        onLogout={adminToken
+          ? handleAdminLogout
+          : employeeSession
+            ? handleEmployeeLogout
+            : handleUserLogout}
         cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
+        permissions={permissions || defaultPermissions}
       />
       <main id="contenido">
-        {section === '#registro' ? (
+        {permissionsError && (
+          <p className="form-message error" role="alert">
+            No se pudieron verificar los permisos: {permissionsError}
+          </p>
+        )}
+        {section === '#registro' && !customerLoginEnabled ? (
+          <p className="form-message" role="status">El registro de clientes está desactivado por el administrador.</p>
+        ) : section === '#registro' ? (
           <RegistrationForm />
+        ) : section === '#empleado-login' ? (
+          staffToken
+            ? <AdminPanel
+              token={staffToken}
+              onLogout={adminToken ? handleAdminLogout : handleEmployeeLogout}
+              isAdmin={Boolean(adminToken)}
+              permissions={permissions || defaultPermissions}
+              onPermissionsUpdated={setPermissions}
+            />
+            : <EmployeeLogin
+              userSessionActive={Boolean(userSession)}
+              onLogin={handleEmployeeLogin}
+            />
         ) : section === '#recuperar-contrasena' ? (
-          <PasswordRecovery />
-        ) : (section === '#login' || section === '#admin-login') ? (
+          customerLoginEnabled
+            ? <PasswordRecovery />
+            : <p className="form-message" role="status">El acceso de clientes está desactivado por el administrador.</p>
+        ) : (section === '#login' || section === '#admin-login') && !customerLoginEnabled ? (
+          <p className="form-message" role="status">El acceso de clientes está desactivado por el administrador.</p>
+        ) : section === '#login' || section === '#admin-login' ? (
           <UserLogin
             userSession={userSession}
-            adminSessionActive={Boolean(adminToken)}
+            adminSessionActive={Boolean(staffToken)}
             onLogin={handleUserLogin}
             onLogout={handleUserLogout}
           />
         ) : section === '#administracion' ? (
-          adminToken
-            ? <AdminPanel token={adminToken} onLogout={handleAdminLogout} />
+          staffToken
+            ? <AdminPanel
+              token={staffToken}
+              onLogout={adminToken ? handleAdminLogout : handleEmployeeLogout}
+              isAdmin={Boolean(adminToken)}
+              permissions={permissions || defaultPermissions}
+              onPermissionsUpdated={setPermissions}
+            />
             : <AdminLogin
-              userSessionActive={Boolean(userSession)}
+              userSessionActive={Boolean(userSession || employeeSession)}
               onLogin={handleAdminLogin}
             />
         ) : section === '#quienes-somos' ? (
           <QuienesSomos />
         ) : section === '#productos' ? (
-          <Products onAddToCart={addToCart} />
+          <Products
+            onAddToCart={shoppingEnabled ? addToCart : undefined}
+            shoppingEnabled={shoppingEnabled}
+          />
         ) : section === '#servicios' ? (
           <Services />
         ) : section === '#carrito' ? (
-          <Cart
-            items={cart}
-            onUpdateQuantity={updateCartQuantity}
-            onRemoveItem={removeCartItem}
-            onClearCart={() => setCart([])}
-          />
+          shoppingEnabled
+            ? <Cart
+              items={cart}
+              onUpdateQuantity={updateCartQuantity}
+              onRemoveItem={removeCartItem}
+              onClearCart={() => setCart([])}
+            />
+            : <p className="form-message" role="status">Las compras están desactivadas por el administrador.</p>
         ) : section === '#checkout' ? (
-          <Checkout items={cart} userSession={userSession} />
+          shoppingEnabled
+            ? <Checkout items={cart} userSession={userSession} />
+            : <p className="form-message" role="status">Las compras están desactivadas por el administrador.</p>
         ) : section === '#mis-pedidos' ? (
-          <MyOrders userSession={userSession} onLogout={handleUserLogout} />
+          orderHistoryEnabled
+            ? <MyOrders userSession={userSession} onLogout={handleUserLogout} />
+            : <p className="form-message" role="status">El historial de pedidos está desactivado por el administrador.</p>
         ) : section === '#pago-resultado' ? (
-          <PaymentResult orderReference={orderReference} onPaymentApproved={() => setCart([])} />
+          shoppingEnabled
+            ? <PaymentResult orderReference={orderReference} onPaymentApproved={() => setCart([])} />
+            : <p className="form-message" role="status">Las compras están desactivadas por el administrador.</p>
         ) : productRouteKey ? (
-          <ProductDetail productKey={productRouteKey} onAddToCart={addToCart} />
+          <ProductDetail
+            productKey={productRouteKey}
+            onAddToCart={addToCart}
+            shoppingEnabled={shoppingEnabled}
+          />
         ) : (
-          <Videojuegos />
+          <Videojuegos shoppingEnabled={shoppingEnabled} />
         )}
       </main>
       <Footer />
@@ -294,7 +450,7 @@ export default function App() {
           <path d="M16.04 3A12.9 12.9 0 0 0 5.1 22.24L3.12 29l6.93-1.82A12.96 12.96 0 1 0 16.04 3Zm7.58 18.32c-.32.9-1.86 1.72-2.58 1.82-.66.1-1.49.14-2.41-.16-.56-.17-1.28-.42-2.2-.82-3.87-1.67-6.39-5.55-6.58-5.8-.19-.26-1.57-2.08-1.57-3.97 0-1.89 1-2.82 1.35-3.2.35-.39.77-.48 1.03-.48h.74c.24 0 .55-.09.86.66.32.77 1.09 2.66 1.18 2.86.1.19.16.42.03.68-.13.26-.19.42-.38.65-.19.23-.4.51-.57.68-.19.19-.39.4-.17.78.22.39.97 1.6 2.08 2.59 1.43 1.27 2.63 1.67 3.01 1.86.38.19.61.16.84-.1.22-.26.97-1.13 1.22-1.52.26-.38.51-.32.87-.19.35.13 2.24 1.06 2.63 1.25.38.19.64.29.74.45.09.16.09.93-.23 1.83Z"/>
         </svg>
       </a>
-      <ChatBot userSession={userSession} onLogout={handleUserLogout} />
+      {chatbotEnabled && <ChatBot userSession={userSession} onLogout={handleUserLogout} />}
     </div>
   );
 }

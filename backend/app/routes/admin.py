@@ -5,15 +5,27 @@ from sqlalchemy.orm import Session
 
 from ..auth import hash_password
 from ..database import get_db
-from ..models import Usuario, Videojuego
+from ..models import Empleado, Usuario, Videojuego
+from ..permissions import get_permission_settings, serialize_permissions
 from ..schemas import (
     AdminLogin,
-    UsuarioCreate,
+    EmpleadoCreate,
+    EmpleadoResponse,
+    EmpleadoUpdate,
+    PermisosResponse,
+    PermisosUpdate,
+    UsuarioAdminCreate,
     UsuarioResponse,
     VideojuegoResponse,
     VideojuegoCreate,
 )
-from ..security import ACCESS_TOKEN_MINUTES, authenticate_admin, get_current_admin
+from ..security import (
+    ACCESS_TOKEN_MINUTES,
+    authenticate_admin,
+    get_current_admin,
+    require_staff_permission,
+)
+from .empleados import crear_empleado
 
 router = APIRouter(prefix="/admin", tags=["administración"])
 
@@ -32,10 +44,10 @@ def iniciar_sesion(datos: AdminLogin):
     "/usuarios",
     response_model=UsuarioResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("customers"))],
 )
 def crear_usuario_administrador(
-    datos: UsuarioCreate,
+    datos: UsuarioAdminCreate,
     db: Session = Depends(get_db),
 ):
     usuario = Usuario(
@@ -61,6 +73,107 @@ def crear_usuario_administrador(
     return usuario
 
 
+@router.get(
+    "/permisos",
+    response_model=PermisosResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def consultar_permisos_administrador(db: Session = Depends(get_db)):
+    return serialize_permissions(get_permission_settings(db))
+
+
+@router.patch(
+    "/permisos",
+    response_model=PermisosResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def actualizar_permisos_administrador(
+    datos: PermisosUpdate,
+    db: Session = Depends(get_db),
+):
+    settings = get_permission_settings(db)
+    for field, value in datos.model_dump(exclude_unset=True).items():
+        setattr(settings, field, value)
+    db.commit()
+    db.refresh(settings)
+    return serialize_permissions(settings)
+
+
+def _obtener_empleado(db: Session, empleado_id: int) -> Empleado:
+    employee = db.get(Empleado, empleado_id)
+    if employee is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empleado no encontrado.",
+        )
+    return employee
+
+
+@router.get(
+    "/empleados",
+    response_model=list[EmpleadoResponse],
+    dependencies=[Depends(get_current_admin)],
+)
+def listar_empleados(db: Session = Depends(get_db)):
+    return db.scalars(select(Empleado).order_by(Empleado.id)).all()
+
+
+@router.post(
+    "/empleados",
+    response_model=EmpleadoResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_current_admin)],
+)
+def crear_empleado_administrador(
+    datos: EmpleadoCreate,
+    db: Session = Depends(get_db),
+):
+    employee = crear_empleado(datos.nombre, str(datos.email), datos.password, db)
+    return employee
+
+
+@router.patch(
+    "/empleados/{empleado_id}",
+    response_model=EmpleadoResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def actualizar_empleado(
+    empleado_id: int,
+    datos: EmpleadoUpdate,
+    db: Session = Depends(get_db),
+):
+    employee = _obtener_empleado(db, empleado_id)
+    changes = datos.model_dump(exclude_unset=True)
+    if "nombre" in changes:
+        employee.nombre = changes["nombre"]
+    if "email" in changes:
+        employee.email = changes["email"]
+    if "password" in changes:
+        employee.password_hash = hash_password(changes["password"])
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe una cuenta de empleado con ese correo electrónico.",
+        ) from error
+    db.refresh(employee)
+    return employee
+
+
+@router.delete(
+    "/empleados/{empleado_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_admin)],
+)
+def eliminar_empleado(empleado_id: int, db: Session = Depends(get_db)):
+    employee = _obtener_empleado(db, empleado_id)
+    db.delete(employee)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 def _obtener_videojuego(db: Session, videojuego_id: int) -> Videojuego:
     videojuego = db.get(Videojuego, videojuego_id)
     if videojuego is None:
@@ -74,7 +187,7 @@ def _obtener_videojuego(db: Session, videojuego_id: int) -> Videojuego:
 @router.get(
     "/videojuegos",
     response_model=list[VideojuegoResponse],
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("catalog"))],
 )
 def listar_videojuegos_administrador(db: Session = Depends(get_db)):
     return db.scalars(select(Videojuego).order_by(Videojuego.id)).all()
@@ -84,7 +197,7 @@ def listar_videojuegos_administrador(db: Session = Depends(get_db)):
     "/videojuegos",
     response_model=VideojuegoResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("catalog"))],
 )
 def crear_videojuego(
     datos: VideojuegoCreate,
@@ -100,7 +213,7 @@ def crear_videojuego(
 @router.put(
     "/videojuegos/{videojuego_id}",
     response_model=VideojuegoResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("catalog"))],
 )
 def actualizar_videojuego(
     videojuego_id: int,
@@ -118,7 +231,7 @@ def actualizar_videojuego(
 @router.delete(
     "/videojuegos/{videojuego_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("catalog"))],
 )
 def eliminar_videojuego(videojuego_id: int, db: Session = Depends(get_db)):
     videojuego = _obtener_videojuego(db, videojuego_id)

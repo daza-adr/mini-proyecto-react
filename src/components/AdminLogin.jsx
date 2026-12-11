@@ -50,7 +50,7 @@ export default function AdminLogin({ userSessionActive, onLogin }) {
         </div>
         {userSessionActive ? (
           <p role="status">
-            Hay una sesión de usuario activa. Ciérrala antes de ingresar como administrador.
+            Hay otra sesión activa. Ciérrala antes de ingresar como administrador.
             {' '}<a href="#login">Ir al inicio de sesión</a>
           </p>
         ) : (

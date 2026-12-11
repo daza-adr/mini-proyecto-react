@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import OrdenPago, Usuario, Videojuego
+from ..permissions import require_customer_feature
 from ..schemas import CheckoutRequest
 from ..security import get_current_user
 
@@ -31,7 +32,11 @@ def _serialize_payment(order: OrdenPago) -> dict:
     }
 
 
-@router.post("/session", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/session",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_customer_feature("shopping"))],
+)
 def crear_sesion_checkout(
     datos: CheckoutRequest,
     db: Session = Depends(get_db),
@@ -104,7 +109,10 @@ def crear_sesion_checkout(
     }
 
 
-@router.post("/orders/{reference}/simulate-payment")
+@router.post(
+    "/orders/{reference}/simulate-payment",
+    dependencies=[Depends(require_customer_feature("shopping"))],
+)
 def simular_pago(
     reference: str,
     usuario_id: int = Depends(get_current_user),
@@ -133,7 +141,10 @@ def simular_pago(
     return _serialize_payment(order)
 
 
-@router.get("/orders/{reference}")
+@router.get(
+    "/orders/{reference}",
+    dependencies=[Depends(require_customer_feature("shopping"))],
+)
 def consultar_pago(
     reference: str,
     db: Session = Depends(get_db),

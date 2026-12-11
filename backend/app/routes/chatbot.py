@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import OrdenPago, Servicio, Usuario, Videojuego
+from ..permissions import get_permission_settings, require_customer_feature
 from ..schemas import ChatbotConsulta, ChatbotRespuesta
 from ..security import get_optional_current_user
 
@@ -176,7 +177,18 @@ def _service_answer(db: Session) -> dict:
     )
 
 
-def _order_answer(question: str, user_id: int | None, db: Session) -> dict:
+def _order_answer(
+    question: str,
+    user_id: int | None,
+    can_view_orders: bool,
+    db: Session,
+) -> dict:
+    if not can_view_orders:
+        return _response(
+            "La consulta de pedidos está desactivada por el administrador.",
+            "Ver productos",
+            "#productos",
+        )
     if user_id is None:
         return _response(
             "Para proteger tu información, solo puedo consultar pedidos de una cuenta autenticada. Inicia sesión y vuelve a preguntarme.",
@@ -225,17 +237,25 @@ def _order_answer(question: str, user_id: int | None, db: Session) -> dict:
     )
 
 
-@router.get("/faqs")
+@router.get(
+    "/faqs",
+    dependencies=[Depends(require_customer_feature("chatbot"))],
+)
 def consultar_preguntas_frecuentes():
     return {"preguntas_frecuentes": FAQS}
 
 
-@router.post("/consultas", response_model=ChatbotRespuesta)
+@router.post(
+    "/consultas",
+    response_model=ChatbotRespuesta,
+    dependencies=[Depends(require_customer_feature("chatbot"))],
+)
 def procesar_consulta(
     datos: ChatbotConsulta,
     usuario_id: int | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
+    settings = get_permission_settings(db)
     question = datos.pregunta
     text = _normalize(question)
 
@@ -243,7 +263,12 @@ def procesar_consulta(
         r"\b(estado (de(l)? )?(mis? )?(pedido|pedidos|orden|ordenes)|mis pedidos|seguimiento|rastrear pedido|numero de pedido|pedido [a-z0-9]{8,})\b",
         text,
     ):
-        return _order_answer(question, usuario_id, db)
+        return _order_answer(
+            question,
+            usuario_id,
+            settings.cliente_historial_pedidos,
+            db,
+        )
     if re.search(r"\b(servicio|servicios|asesoria|recomendacion|acompanamiento)\b", text):
         return _service_answer(db)
     if re.search(r"\b(pago|pagar|pagos|tarjeta|metodo de pago)\b", text):

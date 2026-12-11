@@ -211,7 +211,7 @@ export default function AdminDashboard({ token, onLogout }) {
     setOrders([]);
     Promise.all([
       adminRequest(token, `/admin/pedidos/reportes?${query}`),
-      adminRequest(token, `/admin/pedidos?${query}`),
+      adminRequest(token, `/admin/pedidos/dashboard?${query}`),
     ])
       .then(([reportResult, orderResult]) => {
         if (!isCurrent) return;

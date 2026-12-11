@@ -3,6 +3,9 @@ import brandLogo from '../assets/daza-gamestore-logo.png';
 import { documentTypeLabels, documentTypes } from '../constants/documents.js';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminOrders from './AdminOrders.jsx';
+import EmployeeManagement from './EmployeeManagement.jsx';
+import PermissionSettings from './PermissionSettings.jsx';
+import ServiceManagement from './ServiceManagement.jsx';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 const emptyUser = {
@@ -294,7 +297,13 @@ function AdminPagination({ page, pageCount, onChange, label }) {
   );
 }
 
-export default function AdminPanel({ token, onLogout }) {
+export default function AdminPanel({
+  token,
+  onLogout,
+  isAdmin = true,
+  permissions,
+  onPermissionsUpdated,
+}) {
   const [users, setUsers] = useState([]);
   const [games, setGames] = useState([]);
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -314,6 +323,16 @@ export default function AdminPanel({ token, onLogout }) {
   const currentGamePage = Math.min(gamePage, gamePageCount - 1);
   const visibleUsers = users.slice(currentUserPage * pageSize, (currentUserPage + 1) * pageSize);
   const visibleGames = games.slice(currentGamePage * pageSize, (currentGamePage + 1) * pageSize);
+  const canManageUsers = isAdmin || permissions?.empleado_clientes;
+  const canManageGames = isAdmin || permissions?.empleado_catalogo;
+  const availableTabs = [
+    ...(isAdmin || permissions?.empleado_dashboard ? ['dashboard'] : []),
+    ...(canManageUsers ? ['users'] : []),
+    ...(canManageGames ? ['games'] : []),
+    ...(isAdmin || permissions?.empleado_pedidos ? ['orders'] : []),
+    ...(isAdmin || permissions?.empleado_servicios ? ['services'] : []),
+    ...(isAdmin ? ['employees', 'permissions'] : []),
+  ];
 
   useEffect(() => {
     if (!token) return undefined;
@@ -321,8 +340,8 @@ export default function AdminPanel({ token, onLogout }) {
     let isCurrent = true;
     setIsLoading(true);
     Promise.all([
-      adminRequest(token, '/usuarios'),
-      adminRequest(token, '/admin/videojuegos'),
+      canManageUsers ? adminRequest(token, '/usuarios') : Promise.resolve([]),
+      canManageGames ? adminRequest(token, '/admin/videojuegos') : Promise.resolve([]),
     ])
       .then(([userResult, gameResult]) => {
         if (!isCurrent) return;
@@ -342,7 +361,13 @@ export default function AdminPanel({ token, onLogout }) {
     return () => {
       isCurrent = false;
     };
-  }, [token]);
+  }, [token, canManageUsers, canManageGames, onLogout]);
+
+  useEffect(() => {
+    if (!availableTabs.includes(activeTab)) {
+      setActiveTab(availableTabs[0] || '');
+    }
+  }, [activeTab, availableTabs.join('|')]);
 
   function closeUserForm() {
     setUserForm(null);
@@ -563,17 +588,19 @@ export default function AdminPanel({ token, onLogout }) {
       <div className="admin-panel-heading">
         <img className="brand-logo brand-logo-admin" src={brandLogo} alt="" />
         <div>
-          <p className="section-eyebrow">DAZA GAMESTORE // ADMIN</p>
-          <h2 id="admin-title">Panel de administración</h2>
+          <p className="section-eyebrow">DAZA GAMESTORE // {isAdmin ? 'ADMIN' : 'EMPLEADO'}</p>
+          <h2 id="admin-title">{isAdmin ? 'Panel de administración' : 'Panel de empleado'}</h2>
         </div>
       </div>
       <p className="admin-intro">
-        Consulta el rendimiento de ventas y gestiona las cuentas, pedidos y videojuegos.
+        {isAdmin
+          ? 'Consulta el rendimiento de ventas y gestiona las cuentas, pedidos, videojuegos, servicios y permisos.'
+          : 'Accede a las funciones habilitadas por el administrador.'}
       </p>
 
       <div className="admin-toolbar">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Secciones de administración">
-          <button
+          {(isAdmin || permissions?.empleado_dashboard) && <button
             className={`admin-secondary-button ${activeTab === 'dashboard' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
             type="button"
             role="tab"
@@ -581,8 +608,8 @@ export default function AdminPanel({ token, onLogout }) {
             onClick={() => { setActiveTab('dashboard'); setMessage(null); }}
           >
             Resumen
-          </button>
-          <button
+          </button>}
+          {canManageUsers && <button
             className={`admin-secondary-button ${activeTab === 'users' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
             type="button"
             role="tab"
@@ -590,8 +617,8 @@ export default function AdminPanel({ token, onLogout }) {
             onClick={() => { setActiveTab('users'); setMessage(null); }}
           >
             Usuarios ({users.length})
-          </button>
-          <button
+          </button>}
+          {canManageGames && <button
             className={`admin-secondary-button ${activeTab === 'games' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
             type="button"
             role="tab"
@@ -599,8 +626,8 @@ export default function AdminPanel({ token, onLogout }) {
             onClick={() => { setActiveTab('games'); setMessage(null); }}
           >
             Videojuegos ({games.length})
-          </button>
-          <button
+          </button>}
+          {(isAdmin || permissions?.empleado_pedidos) && <button
             className={`admin-secondary-button ${activeTab === 'orders' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
             type="button"
             role="tab"
@@ -608,7 +635,38 @@ export default function AdminPanel({ token, onLogout }) {
             onClick={() => { setActiveTab('orders'); setMessage(null); }}
           >
             Pedidos
-          </button>
+          </button>}
+          {(isAdmin || permissions?.empleado_servicios) && <button
+            className={`admin-secondary-button ${activeTab === 'services' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'services'}
+            onClick={() => { setActiveTab('services'); setMessage(null); }}
+          >
+            Servicios
+          </button>}
+          {isAdmin && (
+            <>
+              <button
+                className={`admin-secondary-button ${activeTab === 'employees' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'employees'}
+                onClick={() => { setActiveTab('employees'); setMessage(null); }}
+              >
+                Empleados
+              </button>
+              <button
+                className={`admin-secondary-button ${activeTab === 'permissions' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'permissions'}
+                onClick={() => { setActiveTab('permissions'); setMessage(null); }}
+              >
+                Permisos
+              </button>
+            </>
+          )}
         </div>
         <button className="admin-secondary-button" type="button" onClick={onLogout}>
           Cerrar sesión
@@ -617,9 +675,25 @@ export default function AdminPanel({ token, onLogout }) {
 
       {activeTab !== 'dashboard' && isLoading && users.length === 0 && games.length === 0 && <p role="status">Cargando datos…</p>}
 
-      {activeTab === 'dashboard' && <AdminDashboard token={token} onLogout={onLogout} />}
+      {availableTabs.length === 0 && (
+        <p role="status">El administrador no habilitó funciones para esta cuenta.</p>
+      )}
+      {activeTab === 'dashboard' && (isAdmin || permissions?.empleado_dashboard) && (
+        <AdminDashboard token={token} onLogout={onLogout} />
+      )}
+      {activeTab === 'employees' && isAdmin && <EmployeeManagement token={token} onLogout={onLogout} />}
+      {activeTab === 'permissions' && isAdmin && (
+        <PermissionSettings
+          token={token}
+          onLogout={onLogout}
+          onUpdated={onPermissionsUpdated}
+        />
+      )}
+      {activeTab === 'services' && (isAdmin || permissions?.empleado_servicios) && (
+        <ServiceManagement token={token} onLogout={onLogout} />
+      )}
 
-      {activeTab === 'users' && (
+      {activeTab === 'users' && canManageUsers && (
         <>
           <div className="admin-toolbar">
             <p>{users.length} {users.length === 1 ? 'perfil de jugador' : 'perfiles de jugador'}</p>
@@ -706,7 +780,7 @@ export default function AdminPanel({ token, onLogout }) {
         </>
       )}
 
-      {activeTab === 'games' && (
+      {activeTab === 'games' && canManageGames && (
         <>
           <div className="admin-toolbar">
             <p>{games.length} {games.length === 1 ? 'videojuego' : 'videojuegos'} en el catálogo</p>
@@ -788,7 +862,9 @@ export default function AdminPanel({ token, onLogout }) {
         </>
       )}
 
-      {activeTab === 'orders' && <AdminOrders token={token} onLogout={onLogout} />}
+      {activeTab === 'orders' && (isAdmin || permissions?.empleado_pedidos) && (
+        <AdminOrders token={token} onLogout={onLogout} />
+      )}
 
       {deleteTarget && (
         <AdminDialog

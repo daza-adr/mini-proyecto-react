@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { DEMO_STOCK, copFormatter, slugifyProductName } from '../constants/products.js';
 import useVideojuegos from '../hooks/useVideojuegos.js';
 
-export default function ProductDetail({ productKey, onAddToCart }) {
+export default function ProductDetail({
+  productKey,
+  onAddToCart,
+  shoppingEnabled = true,
+}) {
   const { games, catalogError } = useVideojuegos();
   const [quantity, setQuantity] = useState(1);
   const game = games.find((item) => (
@@ -38,28 +42,32 @@ export default function ProductDetail({ productKey, onAddToCart }) {
             <div><dt>Género</dt><dd>{game.genre}</dd></div>
             <div><dt>Año de lanzamiento</dt><dd>{game.year}</dd></div>
           </dl>
-          <label className="product-quantity">
-            <span>Cantidad</span>
-            <input
-              type="number"
-              min="1"
-              max={DEMO_STOCK}
-              value={quantity}
-              onChange={(event) => {
-                const nextValue = Number(event.target.value);
-                if (Number.isInteger(nextValue) && nextValue >= 1 && nextValue <= DEMO_STOCK) {
-                  setQuantity(nextValue);
-                }
-              }}
-            />
-          </label>
-          <button
-            className="store-primary-button"
-            type="button"
-            onClick={() => onAddToCart(game, quantity)}
-          >
-            Agregar al carrito
-          </button>
+          {shoppingEnabled && (
+            <>
+              <label className="product-quantity">
+                <span>Cantidad</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={DEMO_STOCK}
+                  value={quantity}
+                  onChange={(event) => {
+                    const nextValue = Number(event.target.value);
+                    if (Number.isInteger(nextValue) && nextValue >= 1 && nextValue <= DEMO_STOCK) {
+                      setQuantity(nextValue);
+                    }
+                  }}
+                />
+              </label>
+              <button
+                className="store-primary-button"
+                type="button"
+                onClick={() => onAddToCart(game, quantity)}
+              >
+                Agregar al carrito
+              </button>
+            </>
+          )}
           <p className="shop-disclaimer">
             Precio e inventario de demostración, sujetos a confirmación. Esta maqueta no representa una oferta vigente.
           </p>

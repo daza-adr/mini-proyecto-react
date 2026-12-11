@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Servicio
 from ..schemas import ServicioCreate, ServicioResponse, ServicioUpdate
-from ..security import get_current_admin
+from ..security import require_staff_permission
 
 router = APIRouter(tags=["servicios"])
 
@@ -77,7 +77,7 @@ def ver_servicio(service_id: int, db: Session = Depends(get_db)):
 @router.get(
     "/admin/servicios",
     response_model=list[ServicioResponse],
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("services"))],
 )
 def listar_servicios_administrador(db: Session = Depends(get_db)):
     services = db.scalars(select(Servicio).order_by(Servicio.id)).all()
@@ -88,7 +88,7 @@ def listar_servicios_administrador(db: Session = Depends(get_db)):
     "/admin/servicios",
     response_model=ServicioResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("services"))],
 )
 def crear_servicio(
     datos: ServicioCreate,
@@ -109,7 +109,7 @@ def crear_servicio(
 @router.put(
     "/admin/servicios/{service_id}",
     response_model=ServicioResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("services"))],
 )
 def reemplazar_servicio(
     service_id: int,
@@ -126,7 +126,7 @@ def reemplazar_servicio(
 @router.patch(
     "/admin/servicios/{service_id}",
     response_model=ServicioResponse,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("services"))],
 )
 def actualizar_servicio(
     service_id: int,
@@ -143,7 +143,7 @@ def actualizar_servicio(
 @router.delete(
     "/admin/servicios/{service_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_staff_permission("services"))],
 )
 def desactivar_servicio(service_id: int, db: Session = Depends(get_db)):
     service = _get_service(db, service_id)

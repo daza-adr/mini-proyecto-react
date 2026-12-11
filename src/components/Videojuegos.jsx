@@ -10,7 +10,7 @@ const priceFormatter = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 });
 
-export default function Videojuegos() {
+export default function Videojuegos({ shoppingEnabled = true }) {
   const { games, catalogError } = useVideojuegos();
   const {
     activeIndex,
@@ -200,25 +200,29 @@ export default function Videojuegos() {
       <section className="how-to-buy" id="como-comprar" aria-labelledby="how-to-buy-title">
         <p className="section-eyebrow">02 // ATENCIÓN PERSONALIZADA</p>
         <h2 id="how-to-buy-title">¿Cómo comprar?</h2>
-        <div className="buy-steps">
-          <article>
-            <span>01</span>
-            <h3>Explora productos</h3>
-            <p>Busca juegos, filtra por categoría y consulta cada detalle.</p>
-          </article>
-          <article>
-            <span>02</span>
-            <h3>Arma tu carrito</h3>
-            <p>Selecciona los productos y las cantidades que quieres probar.</p>
-          </article>
-          <article>
-            <span>03</span>
-            <h3>Prueba el checkout</h3>
-            <p>El checkout solo simula el resultado del pago; no realiza cobros.</p>
-          </article>
-        </div>
+        {shoppingEnabled ? (
+          <div className="buy-steps">
+            <article>
+              <span>01</span>
+              <h3>Explora productos</h3>
+              <p>Busca juegos, filtra por categoría y consulta cada detalle.</p>
+            </article>
+            <article>
+              <span>02</span>
+              <h3>Arma tu carrito</h3>
+              <p>Selecciona los productos y las cantidades que quieres probar.</p>
+            </article>
+            <article>
+              <span>03</span>
+              <h3>Prueba el checkout</h3>
+              <p>El checkout solo simula el resultado del pago; no realiza cobros.</p>
+            </article>
+          </div>
+        ) : (
+          <p role="status">El carrito y el checkout están desactivados por el administrador. Puedes consultar el catálogo por WhatsApp.</p>
+        )}
         <div className="info-hero-actions">
-          <a className="store-whatsapp-button" href="#productos">Ir a productos</a>
+          {shoppingEnabled && <a className="store-whatsapp-button" href="#productos">Ir a productos</a>}
           <a
             className="store-whatsapp-button"
             href={createWhatsAppLink('Hola, DAZA GameStore. Quiero información sobre el catálogo de juegos PS5.')}

@@ -17,6 +17,30 @@ class Usuario(Base):
     password_hash = Column(String(60), nullable=False)
 
 
+class Empleado(Base):
+    __tablename__ = "empleados"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String(60), nullable=False)
+    email = Column(String(254), unique=True, index=True, nullable=False)
+    password_hash = Column(String(60), nullable=False)
+
+
+class ConfiguracionPermisos(Base):
+    __tablename__ = "configuracion_permisos"
+
+    id = Column(Integer, primary_key=True)
+    empleado_dashboard = Column(Boolean, nullable=False, default=True)
+    empleado_pedidos = Column(Boolean, nullable=False, default=True)
+    empleado_catalogo = Column(Boolean, nullable=False, default=True)
+    empleado_clientes = Column(Boolean, nullable=False, default=True)
+    empleado_servicios = Column(Boolean, nullable=False, default=True)
+    cliente_registro_inicio_sesion = Column(Boolean, nullable=False, default=True)
+    cliente_compras = Column(Boolean, nullable=False, default=True)
+    cliente_historial_pedidos = Column(Boolean, nullable=False, default=True)
+    cliente_chatbot = Column(Boolean, nullable=False, default=True)
+
+
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 

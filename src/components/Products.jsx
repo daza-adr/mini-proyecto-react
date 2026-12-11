@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DEMO_STOCK, copFormatter, slugifyProductName } from '../constants/products.js';
 import useVideojuegos from '../hooks/useVideojuegos.js';
 
-export default function Products({ onAddToCart }) {
+export default function Products({ onAddToCart, shoppingEnabled = true }) {
   const { games, catalogError } = useVideojuegos();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('Todas');
@@ -65,9 +65,11 @@ export default function Products({ onAddToCart }) {
                 <strong className="product-card-price">{copFormatter.format(game.storePrice)}</strong>
                 <div className="product-card-actions">
                   <a className="store-secondary-button" href={`#producto/${game.id || slug}`}>Ver detalles</a>
-                  <button type="button" className="store-primary-button" onClick={() => onAddToCart(game)}>
-                    Agregar al carrito
-                  </button>
+                  {shoppingEnabled && (
+                    <button type="button" className="store-primary-button" onClick={() => onAddToCart(game)}>
+                      Agregar al carrito
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

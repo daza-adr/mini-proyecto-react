@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import OrdenPago, Usuario
 from ..schemas import CheckoutRequest, PedidoEstadoUpdate
-from ..security import get_current_admin, get_current_user
+from ..permissions import require_customer_feature
+from ..security import get_current_user, require_staff_permission
 from .checkout import crear_sesion_checkout
 
 router = APIRouter(tags=["pedidos"])
@@ -24,7 +25,11 @@ OrderStatus = Literal[
 ]
 
 
-@router.post("/pedidos", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/pedidos",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_customer_feature("shopping"))],
+)
 def crear_pedido(
     datos: CheckoutRequest,
     usuario_id: int = Depends(get_current_user),
@@ -110,7 +115,10 @@ def _admin_filters(
     return filters
 
 
-@router.get("/usuarios/me/pedidos")
+@router.get(
+    "/usuarios/me/pedidos",
+    dependencies=[Depends(require_customer_feature("order_history"))],
+)
 def listar_mis_pedidos(
     usuario_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -128,7 +136,10 @@ def listar_mis_pedidos(
     return [_serialize_order(order) for order in orders]
 
 
-@router.get("/usuarios/me/pedidos/{referencia}")
+@router.get(
+    "/usuarios/me/pedidos/{referencia}",
+    dependencies=[Depends(require_customer_feature("order_history"))],
+)
 def ver_mi_pedido(
     referencia: str,
     usuario_id: int = Depends(get_current_user),
@@ -155,7 +166,7 @@ def listar_pedidos_admin(
     estado_pago: PaymentStatus | None = None,
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
-    _admin: str = Depends(get_current_admin),
+    _admin: dict = Depends(require_staff_permission("orders")),
     db: Session = Depends(get_db),
 ):
     orders = db.scalars(
@@ -176,7 +187,7 @@ def listar_pedidos_admin(
 def reporte_pedidos_admin(
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
-    _admin: str = Depends(get_current_admin),
+    _admin: dict = Depends(require_staff_permission("dashboard")),
     db: Session = Depends(get_db),
 ):
     filters = _date_filters(fecha_desde, fecha_hasta)
@@ -210,10 +221,47 @@ def reporte_pedidos_admin(
     }
 
 
+@router.get("/admin/pedidos/dashboard")
+def datos_dashboard_pedidos(
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    _staff: dict = Depends(require_staff_permission("dashboard")),
+    db: Session = Depends(get_db),
+):
+    orders = db.scalars(
+        select(OrdenPago)
+        .where(*_date_filters(fecha_desde, fecha_hasta))
+        .order_by(OrdenPago.fecha_creacion.desc())
+    ).all()
+    result = []
+    for order in orders:
+        items = json.loads(order.detalle_pedido)
+        if not isinstance(items, list):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="El detalle guardado para este pedido no es válido.",
+            )
+        result.append({
+            "fecha_creacion": order.fecha_creacion.isoformat(),
+            "estado_pago": order.estado,
+            "monto_centavos": order.monto_centavos,
+            "items": [
+                {
+                    "product_id": item["product_id"],
+                    "name": item["name"],
+                    "quantity": item["quantity"],
+                    "line_total": item["line_total"],
+                }
+                for item in items
+            ],
+        })
+    return result
+
+
 @router.get("/admin/pedidos/{referencia}")
 def ver_pedido_admin(
     referencia: str,
-    _admin: str = Depends(get_current_admin),
+    _admin: dict = Depends(require_staff_permission("orders")),
     db: Session = Depends(get_db),
 ):
     order = db.get(OrdenPago, referencia)
@@ -229,7 +277,7 @@ def ver_pedido_admin(
 def actualizar_estado_pedido(
     referencia: str,
     datos: PedidoEstadoUpdate,
-    _admin: str = Depends(get_current_admin),
+    _admin: dict = Depends(require_staff_permission("orders")),
     db: Session = Depends(get_db),
 ):
     order = db.get(OrdenPago, referencia)

@@ -9,10 +9,12 @@ from .database import Base, SessionLocal, engine
 from .routes.admin import router as admin_router
 from .routes.chatbot import router as chatbot_router
 from .routes.checkout import router as checkout_router
+from .routes.empleados import router as empleados_router
 from .routes.pedidos import router as pedidos_router
 from .routes.servicios import router as servicios_router
 from .routes.usuarios import router as usuarios_router
 from .routes.videojuegos import router as videojuegos_router
+from .permissions import get_permission_settings, router as permissions_router
 from .seed import seed_servicios, seed_videojuegos
 
 app = FastAPI(title="API de registro", version="1.0.0")
@@ -36,6 +38,8 @@ app.add_middleware(
 
 app.include_router(usuarios_router)
 app.include_router(admin_router)
+app.include_router(empleados_router)
+app.include_router(permissions_router)
 app.include_router(chatbot_router)
 app.include_router(checkout_router)
 app.include_router(pedidos_router)
@@ -71,6 +75,7 @@ def crear_tablas():
             "ADD COLUMN IF NOT EXISTS departamento VARCHAR(100)"
         ))
     with SessionLocal() as db:
+        get_permission_settings(db)
         seed_videojuegos(db)
         seed_servicios(db)
 
