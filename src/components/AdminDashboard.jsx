@@ -387,9 +387,9 @@ export default function AdminDashboard({ token, onLogout }) {
               ) : (
                 <ul className="admin-recent-orders">
                   {latestOrders.map((order) => (
-                    <li key={order.referencia}>
+                    <li key={order.referencia || order.fecha_creacion}>
                       <div>
-                        <strong>{order.cliente.nombre_completo || 'Cliente'}</strong>
+                        <strong>Pedido {order.referencia || 'reciente'}</strong>
                         <span>{formatDayLabel(String(order.fecha_creacion).slice(0, 10), { day: 'numeric', month: 'short' })}</span>
                       </div>
                       <div>

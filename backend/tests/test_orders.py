@@ -13,6 +13,7 @@ from app.database import Base
 from app.models import OrdenPago, Usuario
 from app.routes.pedidos import (
     actualizar_estado_pedido,
+    datos_dashboard_pedidos,
     listar_mis_pedidos,
     listar_pedidos_admin,
     reporte_pedidos_admin,
@@ -111,6 +112,20 @@ class OrderRouteTests(unittest.TestCase):
         self.assertEqual(report["ingresos_aprobados_centavos"], 25000000)
         self.assertEqual(report["pedidos_por_estado"]["PROCESSING"], 1)
         self.assertEqual(report["pagos_por_estado"]["PENDING"], 1)
+
+    def test_dashboard_returns_order_reference_without_customer_personal_data(self):
+        orders = datos_dashboard_pedidos(
+            fecha_desde=None,
+            fecha_hasta=None,
+            _staff={"role": "admin"},
+            db=self.db,
+        )
+
+        self.assertEqual(
+            [order["referencia"] for order in orders],
+            ["luis-pending", "ana-approved"],
+        )
+        self.assertNotIn("cliente", orders[0])
 
     def test_admin_updates_commercial_state_without_changing_payment_state(self):
         order = actualizar_estado_pedido(

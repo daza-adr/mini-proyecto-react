@@ -242,6 +242,7 @@ def datos_dashboard_pedidos(
                 detail="El detalle guardado para este pedido no es válido.",
             )
         result.append({
+            "referencia": order.referencia,
             "fecha_creacion": order.fecha_creacion.isoformat(),
             "estado_pago": order.estado,
             "monto_centavos": order.monto_centavos,
