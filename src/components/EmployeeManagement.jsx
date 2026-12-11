@@ -24,7 +24,6 @@ async function adminRequest(token, path, options = {}) {
 
 export default function EmployeeManagement({ token, onLogout }) {
   const [employees, setEmployees] = useState([]);
-  const [globalPermissions, setGlobalPermissions] = useState(null);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState(null);
   const [form, setForm] = useState({ nombre: '', email: '', password: '' });
   const [message, setMessage] = useState(null);
@@ -32,13 +31,9 @@ export default function EmployeeManagement({ token, onLogout }) {
 
   useEffect(() => {
     let isCurrent = true;
-    Promise.all([
-      adminRequest(token, '/admin/empleados'),
-      adminRequest(token, '/admin/permisos'),
-    ])
-      .then(([result, permissionResult]) => {
+    adminRequest(token, '/admin/empleados')
+      .then((result) => {
         if (isCurrent) setEmployees(result);
-        if (isCurrent) setGlobalPermissions(permissionResult);
       })
       .catch((error) => {
         if (!isCurrent) return;
@@ -173,12 +168,11 @@ export default function EmployeeManagement({ token, onLogout }) {
               >
                 {expandedEmployeeId === employee.id ? 'Ocultar permisos' : 'Permisos individuales'}
               </button>
-              {expandedEmployeeId === employee.id && globalPermissions && (
+              {expandedEmployeeId === employee.id && (
                 <AccountPermissionEditor
                   accountId={employee.id}
                   accountType="employee"
                   token={token}
-                  globalPermissions={globalPermissions}
                   onLogout={onLogout}
                 />
               )}

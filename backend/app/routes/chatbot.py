@@ -247,7 +247,10 @@ def _general_answer(question: str, history: list | None = None) -> dict:
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="El chat libre no está configurado. Contacta al administrador.",
+            detail=(
+                "El chat libre requiere configurar GEMINI_API_KEY en el servidor. "
+                "Las respuestas programadas de la tienda siguen disponibles."
+            ),
         )
 
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")

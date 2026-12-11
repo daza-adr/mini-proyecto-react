@@ -44,11 +44,16 @@ def serialize_permissions(settings: ConfiguracionPermisos) -> dict[str, bool]:
     }
 
 
-def serialize_account_permissions(settings, fields) -> dict[str, bool]:
-    return {
-        field: bool(getattr(settings, field)) if settings is not None else True
-        for field in fields
-    }
+def serialize_account_permissions(
+    settings,
+    fields,
+    defaults: dict[str, bool] | None = None,
+) -> dict[str, bool]:
+    if settings is not None:
+        return {field: bool(getattr(settings, field)) for field in fields}
+    if defaults is not None:
+        return {field: bool(defaults.get(field, True)) for field in fields}
+    return {field: True for field in fields}
 
 
 def customer_account_permission_enabled(
@@ -60,7 +65,9 @@ def customer_account_permission_enabled(
     if permission_field is None:
         raise ValueError(f"Unknown customer feature: {feature}")
     settings = db.get(PermisosUsuario, user_id)
-    return settings is None or bool(getattr(settings, permission_field))
+    if settings is not None:
+        return bool(getattr(settings, permission_field))
+    return bool(getattr(get_permission_settings(db), permission_field))
 
 
 @router.get("/configuracion", response_model=PermisosResponse)
@@ -78,18 +85,24 @@ def require_customer_feature(feature: str):
         user_id: int | None = Depends(get_optional_current_user),
     ):
         global_settings = get_permission_settings(db)
-        if not getattr(global_settings, permission_field):
+        account_settings = (
+            db.get(PermisosUsuario, user_id)
+            if user_id is not None
+            else None
+        )
+        enabled = (
+            bool(getattr(account_settings, permission_field))
+            if account_settings is not None
+            else bool(getattr(global_settings, permission_field))
+        )
+        if not enabled:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Esta función está desactivada por el administrador.",
-            )
-        if (
-            user_id is not None
-            and not customer_account_permission_enabled(db, user_id, feature)
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="El administrador desactivó esta función para tu cuenta.",
+                detail=(
+                    "El administrador desactivó esta función para tu cuenta."
+                    if account_settings is not None
+                    else "Esta función no está habilitada para las cuentas sin permisos individuales."
+                ),
             )
 
     return dependency

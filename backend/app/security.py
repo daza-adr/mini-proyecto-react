@@ -225,16 +225,20 @@ def require_staff_permission(permission: str):
         if staff["role"] == "admin":
             return staff
         settings = get_permission_settings(db)
-        if not getattr(settings, permission_field):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="El administrador desactivó esta función para los empleados.",
-            )
         account_settings = db.get(PermisosEmpleado, staff["employee"].id)
-        if account_settings is not None and not getattr(account_settings, permission_field):
+        enabled = (
+            bool(getattr(account_settings, permission_field))
+            if account_settings is not None
+            else bool(getattr(settings, permission_field))
+        )
+        if not enabled:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="El administrador desactivó esta función para tu cuenta.",
+                detail=(
+                    "El administrador desactivó esta función para tu cuenta."
+                    if account_settings is not None
+                    else "Esta función no está habilitada para las cuentas de empleado sin permisos individuales."
+                ),
             )
         return staff
 

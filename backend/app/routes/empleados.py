@@ -5,11 +5,35 @@ from sqlalchemy.orm import Session
 
 from ..auth import hash_password, verify_password
 from ..database import get_db
-from ..models import Empleado
-from ..schemas import EmpleadoLogin, EmpleadoResponse
-from ..security import ACCESS_TOKEN_MINUTES, create_employee_token
+from ..models import Empleado, PermisosEmpleado
+from ..permissions import (
+    EMPLOYEE_PERMISSION_FIELDS,
+    get_permission_settings,
+    serialize_account_permissions,
+    serialize_permissions,
+)
+from ..schemas import (
+    EmpleadoLogin,
+    EmpleadoResponse,
+    PermisosEmpleadoResponse,
+)
+from ..security import ACCESS_TOKEN_MINUTES, create_employee_token, get_current_employee
 
 router = APIRouter(prefix="/empleados", tags=["empleados"])
+
+
+@router.get("/me/permisos", response_model=PermisosEmpleadoResponse)
+def consultar_permisos_de_mi_cuenta(
+    empleado: Empleado = Depends(get_current_employee),
+    db: Session = Depends(get_db),
+):
+    settings = db.get(PermisosEmpleado, empleado.id)
+    defaults = serialize_permissions(get_permission_settings(db))
+    return serialize_account_permissions(
+        settings,
+        EMPLOYEE_PERMISSION_FIELDS.values(),
+        defaults,
+    )
 
 
 @router.post("/login")

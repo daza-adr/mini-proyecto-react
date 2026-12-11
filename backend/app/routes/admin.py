@@ -127,9 +127,11 @@ def _obtener_usuario(db: Session, usuario_id: int) -> Usuario:
 def consultar_permisos_usuario(usuario_id: int, db: Session = Depends(get_db)):
     _obtener_usuario(db, usuario_id)
     settings = db.get(PermisosUsuario, usuario_id)
+    defaults = serialize_permissions(get_permission_settings(db))
     return serialize_account_permissions(
         settings,
         CUSTOMER_PERMISSION_FIELDS.values(),
+        defaults,
     )
 
 
@@ -146,7 +148,14 @@ def actualizar_permisos_usuario(
     _obtener_usuario(db, usuario_id)
     settings = db.get(PermisosUsuario, usuario_id)
     if settings is None:
-        settings = PermisosUsuario(usuario_id=usuario_id)
+        defaults = serialize_permissions(get_permission_settings(db))
+        settings = PermisosUsuario(
+            usuario_id=usuario_id,
+            **{
+                field: defaults[field]
+                for field in CUSTOMER_PERMISSION_FIELDS.values()
+            },
+        )
         db.add(settings)
     for field, value in datos.model_dump(exclude_unset=True).items():
         setattr(settings, field, value)
@@ -155,6 +164,7 @@ def actualizar_permisos_usuario(
     return serialize_account_permissions(
         settings,
         CUSTOMER_PERMISSION_FIELDS.values(),
+        serialize_permissions(get_permission_settings(db)),
     )
 
 
@@ -176,9 +186,11 @@ def _obtener_empleado(db: Session, empleado_id: int) -> Empleado:
 def consultar_permisos_empleado(empleado_id: int, db: Session = Depends(get_db)):
     _obtener_empleado(db, empleado_id)
     settings = db.get(PermisosEmpleado, empleado_id)
+    defaults = serialize_permissions(get_permission_settings(db))
     return serialize_account_permissions(
         settings,
         EMPLOYEE_PERMISSION_FIELDS.values(),
+        defaults,
     )
 
 
@@ -195,7 +207,14 @@ def actualizar_permisos_empleado(
     _obtener_empleado(db, empleado_id)
     settings = db.get(PermisosEmpleado, empleado_id)
     if settings is None:
-        settings = PermisosEmpleado(empleado_id=empleado_id)
+        defaults = serialize_permissions(get_permission_settings(db))
+        settings = PermisosEmpleado(
+            empleado_id=empleado_id,
+            **{
+                field: defaults[field]
+                for field in EMPLOYEE_PERMISSION_FIELDS.values()
+            },
+        )
         db.add(settings)
     for field, value in datos.model_dump(exclude_unset=True).items():
         setattr(settings, field, value)
@@ -204,6 +223,7 @@ def actualizar_permisos_empleado(
     return serialize_account_permissions(
         settings,
         EMPLOYEE_PERMISSION_FIELDS.values(),
+        serialize_permissions(get_permission_settings(db)),
     )
 
 

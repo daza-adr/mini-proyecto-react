@@ -11,24 +11,34 @@ from sqlalchemy.orm import Session
 
 from ..auth import hash_password, verify_password
 from ..database import get_db
-from ..models import PasswordResetToken, Usuario
+from ..models import PasswordResetToken, PermisosUsuario, Usuario
 from ..password_reset import send_password_reset_email, validate_email_configuration
+from ..permissions import (
+    customer_account_permission_enabled,
+    get_permission_settings,
+    require_customer_feature,
+    serialize_account_permissions,
+    serialize_permissions,
+)
 from ..schemas import (
     PasswordResetConfirm,
     PasswordResetRequest,
+    PermisosUsuarioResponse,
     UsuarioCreate,
     UsuarioLogin,
     UsuarioResponse,
     UsuarioUpdate,
 )
-from ..permissions import (
-    customer_account_permission_enabled,
-    require_customer_feature,
-)
 from ..security import (
     ACCESS_TOKEN_MINUTES,
     create_user_token,
+    get_current_user,
     require_staff_permission,
+)
+from ..permissions import (
+    get_permission_settings,
+    serialize_account_permissions,
+    serialize_permissions,
 )
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
@@ -114,10 +124,7 @@ def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
     return _guardar_usuario(db, usuario)
 
 
-@router.post(
-    "/login",
-    dependencies=[Depends(require_customer_feature("registration_login"))],
-)
+@router.post("/login")
 def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
     usuario = db.scalar(select(Usuario).where(Usuario.email == datos.email))
     if usuario is None or not verify_password(datos.password, usuario.password_hash):
@@ -144,11 +151,7 @@ def iniciar_sesion_usuario(datos: UsuarioLogin, db: Session = Depends(get_db)):
     }
 
 
-@router.post(
-    "/solicitar-recuperacion",
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require_customer_feature("registration_login"))],
-)
+@router.post("/solicitar-recuperacion", status_code=status.HTTP_202_ACCEPTED)
 def solicitar_recuperacion(
     datos: PasswordResetRequest,
     db: Session = Depends(get_db),
@@ -213,10 +216,7 @@ def solicitar_recuperacion(
     }
 
 
-@router.post(
-    "/restablecer-contrasena",
-    dependencies=[Depends(require_customer_feature("registration_login"))],
-)
+@router.post("/restablecer-contrasena")
 def restablecer_contrasena(
     datos: PasswordResetConfirm,
     db: Session = Depends(get_db),
@@ -262,6 +262,25 @@ def restablecer_contrasena(
     db.delete(reset_token)
     db.commit()
     return {"message": "La contraseña se restableció correctamente."}
+
+
+@router.get("/me/permisos", response_model=PermisosUsuarioResponse)
+def consultar_permisos_de_mi_cuenta(
+    usuario_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    settings = db.get(PermisosUsuario, usuario_id)
+    defaults = serialize_permissions(get_permission_settings(db))
+    return serialize_account_permissions(
+        settings,
+        (
+            "cliente_registro_inicio_sesion",
+            "cliente_compras",
+            "cliente_historial_pedidos",
+            "cliente_chatbot",
+        ),
+        defaults,
+    )
 
 
 @router.get(

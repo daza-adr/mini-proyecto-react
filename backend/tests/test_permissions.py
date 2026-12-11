@@ -103,13 +103,24 @@ class EmployeeSecurityTests(unittest.TestCase):
 class FeaturePermissionTests(unittest.TestCase):
     def test_employee_cannot_use_disabled_global_permission(self):
         permission_check = require_staff_permission("catalog")
-        staff = {"role": "employee", "employee": object()}
+        staff = {"role": "employee", "employee": SimpleNamespace(id=12)}
         settings = SimpleNamespace(empleado_catalogo=False)
-        with patch("app.security.get_permission_settings", return_value=settings):
+        db = Mock()
+        db.get.return_value = None
+        with patch("app.permissions.get_permission_settings", return_value=settings):
             with self.assertRaises(HTTPException) as error:
-                permission_check(staff, Mock())
+                permission_check(staff, db)
 
         self.assertEqual(error.exception.status_code, 403)
+
+    def test_employee_account_permission_overrides_disabled_global_default(self):
+        permission_check = require_staff_permission("catalog")
+        staff = {"role": "employee", "employee": SimpleNamespace(id=12)}
+        db = Mock()
+        db.get.return_value = SimpleNamespace(empleado_catalogo=True)
+        settings = SimpleNamespace(empleado_catalogo=False)
+        with patch("app.permissions.get_permission_settings", return_value=settings):
+            self.assertIs(permission_check(staff, db), staff)
 
     def test_admin_is_not_limited_by_employee_permissions(self):
         permission_check = require_staff_permission("catalog")
@@ -125,6 +136,14 @@ class FeaturePermissionTests(unittest.TestCase):
                 feature_check(Mock(), None)
 
         self.assertEqual(error.exception.status_code, 403)
+
+    def test_customer_account_permission_overrides_disabled_global_default(self):
+        feature_check = require_customer_feature("shopping")
+        settings = SimpleNamespace(cliente_compras=False)
+        db = Mock()
+        db.get.return_value = SimpleNamespace(cliente_compras=True)
+        with patch("app.permissions.get_permission_settings", return_value=settings):
+            self.assertIsNone(feature_check(db, 7))
 
     def test_employee_can_have_an_individual_permission_disabled(self):
         permission_check = require_staff_permission("catalog")
@@ -225,6 +244,50 @@ class PermissionPersistenceTests(unittest.TestCase):
         finally:
             engine.dispose()
 
+    def test_individual_permissions_override_global_defaults(self):
+        engine = create_engine("sqlite+pysqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        try:
+            with Session(engine) as db:
+                employee = Empleado(
+                    nombre="Equipo",
+                    email="staff@example.com",
+                    password_hash="hash",
+                )
+                user = Usuario(
+                    nombre="Cliente",
+                    email="client@example.com",
+                    password_hash="hash",
+                )
+                db.add_all([employee, user])
+                db.commit()
+                actualizar_permisos_administrador(
+                    PermisosUpdate(
+                        empleado_catalogo=False,
+                        cliente_chatbot=False,
+                    ),
+                    db,
+                )
+                self.assertFalse(consultar_permisos_empleado(employee.id, db)["empleado_catalogo"])
+                self.assertFalse(consultar_permisos_usuario(user.id, db)["cliente_chatbot"])
+
+                actualizar_permisos_empleado(
+                    employee.id,
+                    PermisosEmpleadoUpdate(empleado_catalogo=True),
+                    db,
+                )
+                actualizar_permisos_usuario(
+                    user.id,
+                    PermisosUsuarioUpdate(cliente_chatbot=True),
+                    db,
+                )
+
+                staff_check = require_staff_permission("catalog")
+                staff = {"role": "employee", "employee": employee}
+                self.assertIs(staff_check(staff, db), staff)
+                self.assertIsNone(require_customer_feature("chatbot")(db, user.id))
+        finally:
+            engine.dispose()
 
 if __name__ == "__main__":
     unittest.main()

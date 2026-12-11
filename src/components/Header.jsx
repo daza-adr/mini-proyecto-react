@@ -122,12 +122,14 @@ export default function Header({
               </span>
               <button type="button" onClick={() => { setIsMenuOpen(false); onLogout(); }}>Cerrar sesión</button>
             </>
-          ) : customerLoginEnabled ? (
+          ) : (
             <>
-              <a href="#registro" onClick={() => setIsMenuOpen(false)}>Crear cuenta</a>
+              {customerLoginEnabled && (
+                <a href="#registro" onClick={() => setIsMenuOpen(false)}>Crear cuenta</a>
+              )}
               <a className="top-navbar-login" href="#login" onClick={() => setIsMenuOpen(false)}>Entrar</a>
             </>
-          ) : null}
+          )}
           {!isStaff && (
             <a
               href="#administracion"

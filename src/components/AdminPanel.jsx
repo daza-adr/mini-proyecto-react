@@ -754,7 +754,7 @@ export default function AdminPanel({
                           ))}
                           disabled={isLoading}
                         >
-                          {expandedUserId === user.id ? 'Ocultar permisos' : 'Permisos'}
+                          {expandedUserId === user.id ? 'Ocultar permisos' : 'Permisos de esta cuenta'}
                         </button>
                       )}
                       <button
@@ -786,7 +786,6 @@ export default function AdminPanel({
                       accountId={user.id}
                       accountType="customer"
                       token={token}
-                      globalPermissions={permissions}
                       onLogout={onLogout}
                     />
                   )}

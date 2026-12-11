@@ -198,6 +198,7 @@ class ChatbotRouteTests(unittest.TestCase):
             )
 
         self.assertEqual(error.exception.status_code, 503)
+        self.assertIn("GEMINI_API_KEY", error.exception.detail)
 
     @patch("app.routes.chatbot.urlopen")
     def test_programmed_answer_does_not_call_gemini(self, mocked_urlopen):

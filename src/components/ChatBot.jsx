@@ -57,7 +57,10 @@ export default function ChatBot({ userSession, onLogout }) {
     setIsLoadingFaqs(true);
     setFaqError('');
 
-    fetch(`${apiUrl}/chatbot/faqs`)
+    const headers = userSession?.access_token
+      ? { Authorization: `Bearer ${userSession.access_token}` }
+      : {};
+    fetch(`${apiUrl}/chatbot/faqs`, { headers })
       .then((response) => readJson(response, 'No se pudieron cargar las preguntas frecuentes.'))
       .then((result) => {
         const faqs = result.preguntas_frecuentes;
@@ -76,7 +79,7 @@ export default function ChatBot({ userSession, onLogout }) {
     return () => {
       isCurrent = false;
     };
-  }, [isOpen]);
+  }, [isOpen, userSession?.access_token]);
 
   useEffect(() => {
     if (!isOpen) return undefined;

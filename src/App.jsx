@@ -126,6 +126,7 @@ export default function App() {
     }
   });
   const [permissions, setPermissions] = useState(null);
+  const [accountPermissions, setAccountPermissions] = useState(null);
   const [permissionsError, setPermissionsError] = useState('');
   const [section, setSection] = useState(getSectionFromHash);
   const [cart, setCart] = useState(() => {
@@ -303,8 +304,60 @@ export default function App() {
     sessionStorage.removeItem(userSessionStorageKey);
     localStorage.removeItem(userSessionStorageKey);
     setUserSession(null);
+    setAccountPermissions(null);
     window.location.hash = '#inicio';
   }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+    const accountSession = userSession || employeeSession;
+    const accountPath = userSession
+      ? '/usuarios/me/permisos'
+      : employeeSession
+        ? '/empleados/me/permisos'
+        : '';
+
+    if (!accountSession || !accountPath) {
+      setAccountPermissions(null);
+      return () => {
+        isCurrent = false;
+      };
+    }
+
+    fetch(`${apiUrl}${accountPath}`, {
+      headers: { Authorization: `Bearer ${accountSession.access_token}` },
+    })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof result.detail === 'string'
+            ? result.detail
+            : 'No se pudieron cargar los permisos de esta cuenta.');
+        }
+        return result;
+      })
+      .then((result) => {
+        if (isCurrent) setAccountPermissions(result);
+      })
+      .catch((error) => {
+        if (!isCurrent) return;
+        setAccountPermissions(null);
+        setPermissionsError(error.message);
+        if (error.message.includes('sesión')) {
+          if (userSession) handleUserLogout();
+          else handleEmployeeLogout();
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    userSession?.access_token,
+    employeeSession?.access_token,
+    handleUserLogout,
+    handleEmployeeLogout,
+  ]);
 
   const activeSession = adminToken
     ? { role: 'Administrador', name: adminUsername || 'Administrador' }
@@ -322,10 +375,14 @@ export default function App() {
       }
       : null;
   const staffToken = adminToken || employeeSession?.access_token;
-  const customerLoginEnabled = permissions?.cliente_registro_inicio_sesion !== false;
-  const shoppingEnabled = permissions?.cliente_compras !== false;
-  const orderHistoryEnabled = permissions?.cliente_historial_pedidos !== false;
-  const chatbotEnabled = permissions?.cliente_chatbot !== false;
+  const effectivePermissions = {
+    ...(permissions || defaultPermissions),
+    ...(accountPermissions || {}),
+  };
+  const customerLoginEnabled = effectivePermissions.cliente_registro_inicio_sesion !== false;
+  const shoppingEnabled = effectivePermissions.cliente_compras !== false;
+  const orderHistoryEnabled = effectivePermissions.cliente_historial_pedidos !== false;
+  const chatbotEnabled = effectivePermissions.cliente_chatbot !== false;
   const productRouteKey = section.startsWith('#producto/') ? section.slice('#producto/'.length) : '';
   const isShopPage = ['#productos', '#servicios', '#carrito', '#checkout', '#pago-resultado', '#mis-pedidos'].includes(section)
     || Boolean(productRouteKey);
@@ -346,7 +403,7 @@ export default function App() {
             ? handleEmployeeLogout
             : handleUserLogout}
         cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
-        permissions={permissions || defaultPermissions}
+        permissions={effectivePermissions}
       />
       <main id="contenido">
         {permissionsError && (
@@ -364,7 +421,7 @@ export default function App() {
               token={staffToken}
               onLogout={adminToken ? handleAdminLogout : handleEmployeeLogout}
               isAdmin={Boolean(adminToken)}
-              permissions={permissions || defaultPermissions}
+              permissions={effectivePermissions}
               onPermissionsUpdated={setPermissions}
             />
             : <EmployeeLogin
@@ -372,11 +429,7 @@ export default function App() {
               onLogin={handleEmployeeLogin}
             />
         ) : section === '#recuperar-contrasena' ? (
-          customerLoginEnabled
-            ? <PasswordRecovery />
-            : <p className="form-message" role="status">El acceso de clientes está desactivado por el administrador.</p>
-        ) : (section === '#login' || section === '#admin-login') && !customerLoginEnabled ? (
-          <p className="form-message" role="status">El acceso de clientes está desactivado por el administrador.</p>
+          <PasswordRecovery />
         ) : section === '#login' || section === '#admin-login' ? (
           <UserLogin
             userSession={userSession}
@@ -390,7 +443,7 @@ export default function App() {
               token={staffToken}
               onLogout={adminToken ? handleAdminLogout : handleEmployeeLogout}
               isAdmin={Boolean(adminToken)}
-              permissions={permissions || defaultPermissions}
+              permissions={effectivePermissions}
               onPermissionsUpdated={setPermissions}
             />
             : <AdminLogin

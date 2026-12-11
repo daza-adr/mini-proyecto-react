@@ -3,6 +3,7 @@ import json
 import os
 import time
 import unittest
+from types import SimpleNamespace
 from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
@@ -11,7 +12,7 @@ from fastapi import HTTPException
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 from app.auth import verify_password
-from app.models import PasswordResetToken, Usuario
+from app.models import PasswordResetToken, PermisosUsuario, Usuario
 from app.password_reset import send_password_reset_email, validate_email_configuration
 from app.routes.usuarios import (
     PASSWORD_RESET_TOKEN_SECONDS,
@@ -163,7 +164,12 @@ class PasswordRecoveryTests(unittest.TestCase):
         )
         db = Mock()
         db.scalar.return_value = reset_record
-        db.get.return_value = user
+        db.get.side_effect = lambda model, _key: (
+            user if model is Usuario
+            else SimpleNamespace(cliente_registro_inicio_sesion=True)
+            if model is PermisosUsuario
+            else None
+        )
 
         result = restablecer_contrasena(
             PasswordResetConfirm(token=token, password="NuevaClave123"),

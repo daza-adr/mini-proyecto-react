@@ -89,8 +89,8 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
 
   return (
     <section aria-labelledby="permission-settings-title">
-      <h3 id="permission-settings-title">Permisos y funciones disponibles</h3>
-      <p>Estos controles se aplican globalmente y cada cambio se guarda inmediatamente en el servidor.</p>
+      <h3 id="permission-settings-title">Valores predeterminados de permisos</h3>
+      <p>Se aplican a cuentas sin ajustes individuales. Los permisos configurados en cada cuenta prevalecen sobre estos valores.</p>
       {message && (
         <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
           {message.text}

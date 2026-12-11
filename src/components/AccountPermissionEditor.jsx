@@ -40,7 +40,6 @@ export default function AccountPermissionEditor({
   accountId,
   accountType,
   token,
-  globalPermissions,
   onLogout,
 }) {
   const [permissions, setPermissions] = useState(null);
@@ -87,9 +86,9 @@ export default function AccountPermissionEditor({
   return (
     <fieldset className="admin-permission-group">
       <legend>Permisos individuales</legend>
-      <p>Estos permisos solo restringen las funciones permitidas globalmente.</p>
+      <p>Estos ajustes se aplican solo a esta cuenta y prevalecen sobre los valores predeterminados.</p>
       {accountType === 'customer' && (
-        <p>El registro de nuevas cuentas se controla de forma global.</p>
+        <p>El ajuste de acceso también controla el inicio de sesión y la recuperación de esta cuenta.</p>
       )}
       {!permissions && !message && <p role="status">Cargando permisos…</p>}
       {message && (
@@ -98,7 +97,6 @@ export default function AccountPermissionEditor({
         </p>
       )}
       {permissions && fields.map(([field, label]) => {
-        const globallyEnabled = globalPermissions?.[field] !== false;
         return (
           <label className="flex min-h-11 cursor-pointer items-center gap-3" key={field}>
             <input
@@ -106,9 +104,9 @@ export default function AccountPermissionEditor({
               type="checkbox"
               checked={permissions[field]}
               onChange={(event) => updatePermission(field, event.target.checked)}
-              disabled={!globallyEnabled || Boolean(savingField)}
+              disabled={Boolean(savingField)}
             />
-            <span>{label}{!globallyEnabled ? ' (bloqueado globalmente)' : ''}</span>
+            <span>{label}</span>
           </label>
         );
       })}
