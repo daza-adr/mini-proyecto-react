@@ -274,7 +274,7 @@ export default function ChatBot({ userSession, onLogout }) {
             </button>
           </form>
           <p className="chatbot-disclaimer">
-            Asistente automático. Las preguntas generales pueden procesarse con Gemini; no escribas contraseñas ni datos sensibles.
+            Sin Gemini configurado, las preguntas generales reciben respuestas simuladas y limitadas. No escribas contraseñas ni datos sensibles.
             Verifica precios y disponibilidad con el equipo.
           </p>
         </section>

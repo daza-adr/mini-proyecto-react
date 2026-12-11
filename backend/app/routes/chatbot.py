@@ -242,16 +242,52 @@ def _order_answer(
     )
 
 
+def _simulated_general_answer(question: str, history: list | None = None) -> dict:
+    normalized_question = _normalize(question)
+    if re.search(r"\b(hola|buenas|buenos dias|buenas tardes|buenas noches)\b", normalized_question):
+        answer = (
+            "¡Hola! Estoy funcionando en modo simulado. Puedo conversar y ayudarte "
+            "a explorar ideas; ¿sobre qué tema te gustaría hablar?"
+        )
+    elif re.search(r"\b(gracias|muchas gracias|te agradezco)\b", normalized_question):
+        answer = "¡Con gusto! ¿Quieres seguir conversando o necesitas ayuda con algo de la tienda?"
+    elif re.search(r"\b(quien eres|como funcionas)\b", normalized_question):
+        answer = (
+            "Soy el asistente virtual de DAZA GameStore. En este momento uso un "
+            "modo simulado local, así que puedo mantener una conversación sencilla, "
+            "pero no consulto fuentes externas ni verifico datos generales."
+        )
+    elif re.search(r"\b(recomiendame|recomendacion|que me recomiendas|sugiereme)\b", normalized_question):
+        answer = (
+            "Puedo ayudarte a comparar opciones. Cuéntame qué te gusta, qué buscas "
+            "y qué aspectos son más importantes para ti."
+        )
+    else:
+        previous_user_message = next(
+            (
+                item.texto.strip()
+                for item in reversed(history or [])
+                if item.rol == "user" and item.texto.strip()
+            ),
+            None,
+        )
+        context = (
+            f"Retomando lo que comentabas —«{previous_user_message}»—, "
+            if previous_user_message
+            else ""
+        )
+        answer = (
+            f"{context}entiendo que quieres hablar de «{question}». Estoy en modo "
+            "simulado: puedo ayudarte a ordenar ideas y explorar opciones, pero "
+            "no verifico datos externos. ¿Qué parte del tema te interesa revisar primero?"
+        )
+    return _response(answer)
+
+
 def _general_answer(question: str, history: list | None = None) -> dict:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "El chat libre requiere configurar GEMINI_API_KEY en el servidor. "
-                "Las respuestas programadas de la tienda siguen disponibles."
-            ),
-        )
+        return _simulated_general_answer(question, history)
 
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     endpoint = (

@@ -189,16 +189,17 @@ class ChatbotRouteTests(unittest.TestCase):
         self.assertEqual(contents[2]["role"], "user")
 
     @patch.dict(os.environ, {}, clear=True)
-    def test_unmatched_question_reports_when_gemini_is_not_configured(self):
-        with self.assertRaises(HTTPException) as error:
-            procesar_consulta(
-                ChatbotConsulta(pregunta="¿Qué es la materia oscura?"),
-                usuario_id=None,
-                db=self.db,
-            )
+    @patch("app.routes.chatbot.urlopen")
+    def test_unmatched_question_uses_local_simulation_without_gemini(self, mocked_urlopen):
+        result = procesar_consulta(
+            ChatbotConsulta(pregunta="¿Qué es la materia oscura?"),
+            usuario_id=None,
+            db=self.db,
+        )
 
-        self.assertEqual(error.exception.status_code, 503)
-        self.assertIn("GEMINI_API_KEY", error.exception.detail)
+        self.assertIn("modo simulado", result["respuesta"])
+        self.assertIn("materia oscura", result["respuesta"])
+        mocked_urlopen.assert_not_called()
 
     @patch("app.routes.chatbot.urlopen")
     def test_programmed_answer_does_not_call_gemini(self, mocked_urlopen):
