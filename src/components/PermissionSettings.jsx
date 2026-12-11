@@ -66,20 +66,19 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
     };
   }, [token, onLogout]);
 
-  async function savePermissions(event) {
-    event.preventDefault();
+  async function updatePermission(field, value) {
     if (!permissions) return;
     setIsLoading(true);
     setMessage(null);
     try {
-      const result = await adminRequest(token, '/admin/permisos', {
+      const updatedPermissions = await adminRequest(token, '/admin/permisos', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(permissions),
+        body: JSON.stringify({ [field]: value }),
       });
-      setPermissions(result);
-      onUpdated(result);
-      setMessage({ type: 'success', text: 'Los permisos se actualizaron.' });
+      setPermissions(updatedPermissions);
+      onUpdated(updatedPermissions);
+      setMessage({ type: 'success', text: 'El permiso se actualizó y quedó guardado.' });
     } catch (error) {
       if (error.status === 401) onLogout();
       setMessage({ type: 'error', text: error.message });
@@ -91,7 +90,7 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
   return (
     <section aria-labelledby="permission-settings-title">
       <h3 id="permission-settings-title">Permisos y funciones disponibles</h3>
-      <p>Estos controles se aplican globalmente. Los cambios también se validan en el servidor.</p>
+      <p>Estos controles se aplican globalmente y cada cambio se guarda inmediatamente en el servidor.</p>
       {message && (
         <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
           {message.text}
@@ -100,7 +99,7 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
       {isLoading && !permissions ? (
         <p role="status">Cargando permisos…</p>
       ) : permissions ? (
-        <form className="registration-form" onSubmit={savePermissions}>
+        <div className="registration-form">
           {permissionGroups.map((group) => (
             <fieldset className="admin-permission-group" key={group.title}>
               <legend>{group.title}</legend>
@@ -110,10 +109,7 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
                     className="size-4 accent-[var(--accent-hover)]"
                     type="checkbox"
                     checked={permissions[field]}
-                    onChange={(event) => setPermissions((current) => ({
-                      ...current,
-                      [field]: event.target.checked,
-                    }))}
+                    onChange={(event) => updatePermission(field, event.target.checked)}
                     disabled={isLoading}
                   />
                   <span>{label}</span>
@@ -121,10 +117,7 @@ export default function PermissionSettings({ token, onLogout, onUpdated }) {
               ))}
             </fieldset>
           ))}
-          <button className="registration-submit" type="submit" disabled={isLoading}>
-            {isLoading ? 'Guardando…' : 'Guardar permisos'}
-          </button>
-        </form>
+        </div>
       ) : (
         <p role="alert">No se pudieron cargar los permisos. Inténtalo nuevamente.</p>
       )}

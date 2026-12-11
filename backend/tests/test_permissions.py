@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import Empleado
 from app.permissions import require_customer_feature
+from app.routes.admin import actualizar_permisos_administrador, consultar_permisos_administrador
 from app.routes.empleados import crear_empleado, iniciar_sesion_empleado
-from app.schemas import EmpleadoLogin, UsuarioAdminCreate
+from app.schemas import EmpleadoLogin, PermisosUpdate, UsuarioAdminCreate
 from app.security import (
     create_admin_token,
     create_employee_token,
@@ -125,6 +126,26 @@ class FeaturePermissionTests(unittest.TestCase):
         })
 
         self.assertTrue(user.acepta_tratamiento_datos)
+
+
+class PermissionPersistenceTests(unittest.TestCase):
+    def test_patch_persists_only_the_selected_global_permission(self):
+        engine = create_engine("sqlite+pysqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        try:
+            with Session(engine) as db:
+                consultar_permisos_administrador(db)
+                updated = actualizar_permisos_administrador(
+                    PermisosUpdate(cliente_compras=False),
+                    db,
+                )
+                reloaded = consultar_permisos_administrador(db)
+
+            self.assertFalse(updated["cliente_compras"])
+            self.assertFalse(reloaded["cliente_compras"])
+            self.assertTrue(reloaded["empleado_dashboard"])
+        finally:
+            engine.dispose()
 
 
 if __name__ == "__main__":
