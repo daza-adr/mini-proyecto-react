@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import brandLogo from '../assets/daza-gamestore-logo.png';
 import { documentTypeLabels, documentTypes } from '../constants/documents.js';
+import AdminDashboard from './AdminDashboard.jsx';
 import AdminOrders from './AdminOrders.jsx';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
@@ -296,7 +297,7 @@ function AdminPagination({ page, pageCount, onChange, label }) {
 export default function AdminPanel({ token, onLogout }) {
   const [users, setUsers] = useState([]);
   const [games, setGames] = useState([]);
-  const [activeTab, setActiveTab] = useState('users');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [userForm, setUserForm] = useState(null);
   const [editingUserId, setEditingUserId] = useState(null);
   const [gameForm, setGameForm] = useState(null);
@@ -567,11 +568,20 @@ export default function AdminPanel({ token, onLogout }) {
         </div>
       </div>
       <p className="admin-intro">
-        Gestiona las cuentas de usuario y el catálogo de videojuegos.
+        Consulta el rendimiento de ventas y gestiona las cuentas, pedidos y videojuegos.
       </p>
 
       <div className="admin-toolbar">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Secciones de administración">
+          <button
+            className={`admin-secondary-button ${activeTab === 'dashboard' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'dashboard'}
+            onClick={() => { setActiveTab('dashboard'); setMessage(null); }}
+          >
+            Resumen
+          </button>
           <button
             className={`admin-secondary-button ${activeTab === 'users' ? 'border-[var(--accent-hover)] text-[var(--accent-text)]' : ''}`}
             type="button"
@@ -605,7 +615,9 @@ export default function AdminPanel({ token, onLogout }) {
         </button>
       </div>
 
-      {isLoading && users.length === 0 && games.length === 0 && <p role="status">Cargando datos…</p>}
+      {activeTab !== 'dashboard' && isLoading && users.length === 0 && games.length === 0 && <p role="status">Cargando datos…</p>}
+
+      {activeTab === 'dashboard' && <AdminDashboard token={token} onLogout={onLogout} />}
 
       {activeTab === 'users' && (
         <>

@@ -3393,6 +3393,350 @@ body:has(.viewport-locked) {
   font-size: 15px;
 }
 
+.admin-dashboard {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 2px 2px 8px;
+}
+
+.admin-dashboard-toolbar,
+.admin-dashboard-controls,
+.admin-dashboard-card-heading,
+.admin-dashboard-card-heading > div {
+  display: flex;
+}
+
+.admin-dashboard-toolbar {
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.admin-dashboard-toolbar h3,
+.admin-dashboard-toolbar p,
+.admin-dashboard-card-heading h4,
+.admin-dashboard-card-heading p {
+  margin: 0;
+}
+
+.admin-dashboard-toolbar h3 {
+  font-size: 17px;
+}
+
+.admin-dashboard-toolbar p,
+.admin-dashboard-card-heading p {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.admin-dashboard-controls {
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-period-options {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-raised);
+}
+
+.admin-period-options button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.admin-period-options button.is-active {
+  background: var(--accent);
+  color: white;
+}
+
+.admin-period-options button:focus-visible,
+.admin-dashboard-controls > button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.admin-dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.admin-metric-card,
+.admin-dashboard-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+}
+
+.admin-metric-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 12px;
+}
+
+.admin-metric-card > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.admin-metric-card > strong {
+  overflow-wrap: anywhere;
+  color: var(--accent-text);
+  font-size: clamp(16px, 2vw, 22px);
+}
+
+.admin-metric-card > small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.admin-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 10px;
+}
+
+.admin-dashboard-card {
+  padding: 13px;
+}
+
+.admin-dashboard-card-heading {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.admin-dashboard-card-heading h4 {
+  font-size: 13px;
+}
+
+.admin-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.admin-chart-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-text);
+}
+
+.admin-sales-chart {
+  display: block;
+  width: 100%;
+  height: 210px;
+  overflow: visible;
+}
+
+.admin-chart-gridline {
+  stroke: var(--border);
+  stroke-dasharray: 3 5;
+  stroke-width: 1;
+}
+
+.admin-chart-axis-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+
+.admin-chart-area {
+  fill: rgb(130 89 201 / 18%);
+}
+
+.admin-chart-line {
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.admin-chart-point {
+  fill: var(--accent-text);
+  stroke: var(--surface-raised);
+  stroke-width: 2;
+}
+
+.admin-chart-empty,
+.admin-dashboard-loading {
+  margin: 18px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.admin-payment-breakdown,
+.admin-top-products,
+.admin-recent-orders {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-payment-row > div:first-child,
+.admin-product-stat > div:first-child,
+.admin-recent-orders li,
+.admin-recent-orders li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-payment-row > div:first-child,
+.admin-product-stat > div:first-child {
+  margin-bottom: 5px;
+  font-size: 11px;
+}
+
+.admin-payment-row > div:first-child span,
+.admin-product-stat > div:first-child span,
+.admin-recent-orders li span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.admin-payment-track,
+.admin-product-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--border);
+}
+
+.admin-payment-track i,
+.admin-product-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.payment-approved .admin-payment-track i,
+.admin-payment-label.payment-approved {
+  background: var(--success);
+}
+
+.payment-pending .admin-payment-track i,
+.admin-payment-label.payment-pending {
+  background: var(--accent-text);
+}
+
+.payment-declined .admin-payment-track i,
+.payment-error .admin-payment-track i,
+.admin-payment-label.payment-declined,
+.admin-payment-label.payment-error {
+  background: var(--danger);
+}
+
+.payment-voided .admin-payment-track i,
+.admin-payment-label.payment-voided {
+  background: var(--text-muted);
+}
+
+.admin-top-products {
+  gap: 12px;
+}
+
+.admin-top-products li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.admin-product-rank {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.admin-product-stat {
+  min-width: 0;
+}
+
+.admin-product-stat > div:first-child strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-product-stat > div:first-child span {
+  white-space: nowrap;
+}
+
+.admin-product-track i {
+  background: linear-gradient(90deg, var(--accent), var(--accent-text));
+}
+
+.admin-recent-orders {
+  gap: 0;
+}
+
+.admin-recent-orders li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.admin-recent-orders li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.admin-recent-orders li > div {
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.admin-recent-orders li > div:last-child {
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.admin-recent-orders li > div:first-child strong {
+  overflow: hidden;
+  max-width: 180px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-payment-label {
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--surface);
+}
+
+.admin-payment-label.payment-pending,
+.admin-payment-label.payment-declined,
+.admin-payment-label.payment-error,
+.admin-payment-label.payment-voided {
+  color: var(--surface);
+}
+
 .order-admin-meta {
   justify-content: flex-start;
 }
@@ -5304,5 +5648,44 @@ body:has(.viewport-locked) {
   .checkout-customer-form,
   .checkout-order-panel {
     padding: 17px;
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-dashboard-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-dashboard-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .admin-dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-sales-chart {
+    height: 190px;
+  }
+}
+
+@media (max-width: 400px) {
+  .admin-dashboard-card {
+    padding: 10px;
+  }
+
+  .admin-metric-card {
+    padding: 9px;
+  }
+
+  .admin-metric-card > span {
+    font-size: 10px;
   }
 }
