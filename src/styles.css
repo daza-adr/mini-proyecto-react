@@ -5003,21 +5003,17 @@ body:has(.viewport-locked) {
   width: 100%;
 }
 
-.wompi-checkout {
+.simulation-payment {
   display: grid;
   gap: 9px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 
-.wompi-checkout > p {
+.simulation-payment > p {
   color: var(--accent-text);
   font-size: 12px;
   overflow-wrap: anywhere;
-}
-
-.wompi-checkout-form {
-  min-height: 44px;
 }
 
 .payment-result-page {

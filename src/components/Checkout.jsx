@@ -1,62 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { copFormatter } from '../constants/products.js';
 import { apiUrl } from '../hooks/useVideojuegos.js';
-
-function WompiCheckoutButton({ checkout }) {
-  const formRef = useRef(null);
-  const [scriptError, setScriptError] = useState('');
-  const [scriptLoadAttempt, setScriptLoadAttempt] = useState(0);
-
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form) return undefined;
-
-    let isCurrent = true;
-    setScriptError('');
-    const script = document.createElement('script');
-    script.src = 'https://checkout.wompi.co/widget.js';
-    script.async = true;
-    script.setAttribute('data-render', 'button');
-    script.setAttribute('data-public-key', checkout.public_key);
-    script.setAttribute('data-currency', checkout.currency);
-    script.setAttribute('data-amount-in-cents', String(checkout.amount_in_cents));
-    script.setAttribute('data-reference', checkout.reference);
-    script.setAttribute('data-signature:integrity', checkout.signature);
-    script.setAttribute('data-redirect-url', checkout.redirect_url);
-    script.setAttribute('data-customer-data:full-name', checkout.nombre_completo);
-    script.setAttribute('data-customer-data:email', checkout.email);
-    script.setAttribute('data-customer-data:phone-number', checkout.telefono);
-    script.setAttribute('data-customer-data:phone-number-prefix', '+57');
-    script.onerror = () => {
-      if (isCurrent) {
-        setScriptError('No se pudo cargar el checkout seguro de Wompi. Intenta nuevamente.');
-      }
-    };
-    form.appendChild(script);
-    return () => {
-      isCurrent = false;
-      form.replaceChildren();
-    };
-  }, [checkout, scriptLoadAttempt]);
-
-  return (
-    <>
-      {scriptError && (
-        <div>
-          <p className="form-message" role="alert">{scriptError}</p>
-          <button
-            className="store-secondary-button"
-            type="button"
-            onClick={() => setScriptLoadAttempt((attempt) => attempt + 1)}
-          >
-            Reintentar cargar el pago
-          </button>
-        </div>
-      )}
-      <form className="wompi-checkout-form" ref={formRef} aria-label="Pago seguro de Wompi" />
-    </>
-  );
-}
 
 const initialCustomer = {
   nombre_completo: '',
@@ -81,6 +25,7 @@ export default function Checkout({ items, userSession }) {
   const [checkout, setCheckout] = useState(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
   const localSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const subtotal = checkout?.subtotal_pesos ?? localSubtotal;
   const additionalCosts = checkout?.costos_adicionales_pesos ?? 0;
@@ -141,10 +86,44 @@ export default function Checkout({ items, userSession }) {
       setCheckout(result);
     } catch (requestError) {
       setError(requestError instanceof TypeError
-        ? 'No se pudo conectar con el servidor de pagos. Inténtalo nuevamente.'
+        ? 'No se pudo conectar con el servidor. Inténtalo nuevamente.'
         : requestError.message || 'No se pudo preparar el pedido.');
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function simulatePayment() {
+    setError('');
+    setIsPaying(true);
+    try {
+      const response = await fetch(
+        `${apiUrl}/checkout/orders/${encodeURIComponent(checkout.reference)}/simulate-payment`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${userSession.access_token}`,
+          },
+        },
+      );
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('El servidor devolvió una respuesta de simulación no válida.');
+      }
+      if (!response.ok) {
+        throw new Error(typeof result.detail === 'string'
+          ? result.detail
+          : 'No se pudo completar la simulación del pago.');
+      }
+      window.location.hash = `#pago-resultado?id=${encodeURIComponent(checkout.reference)}`;
+    } catch (requestError) {
+      setError(requestError instanceof TypeError
+        ? 'No se pudo conectar con el servidor. Inténtalo nuevamente.'
+        : requestError.message || 'No se pudo completar la simulación del pago.');
+    } finally {
+      setIsPaying(false);
     }
   }
 
@@ -197,7 +176,7 @@ export default function Checkout({ items, userSession }) {
                   minLength="2"
                   maxLength="120"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   value={customer.nombre_completo}
                   onChange={updateCustomer}
                 />
@@ -209,7 +188,7 @@ export default function Checkout({ items, userSession }) {
                   type="email"
                   autoComplete="email"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   readOnly
                   value={customer.email}
                 />
@@ -224,7 +203,7 @@ export default function Checkout({ items, userSession }) {
                   maxLength="20"
                   placeholder="Ej. 3001234567"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   value={customer.telefono}
                   onChange={updateCustomer}
                 />
@@ -239,7 +218,7 @@ export default function Checkout({ items, userSession }) {
                   minLength="3"
                   maxLength="200"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   value={customer.direccion}
                   onChange={updateCustomer}
                 />
@@ -253,7 +232,7 @@ export default function Checkout({ items, userSession }) {
                   minLength="2"
                   maxLength="100"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   value={customer.ciudad}
                   onChange={updateCustomer}
                 />
@@ -267,7 +246,7 @@ export default function Checkout({ items, userSession }) {
                   minLength="2"
                   maxLength="100"
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || isPaying}
                   value={customer.departamento}
                   onChange={updateCustomer}
                 />
@@ -276,15 +255,23 @@ export default function Checkout({ items, userSession }) {
             <p className="checkout-data-note">
               Estos datos se guardan junto al pedido de demostración para representar la información necesaria para una entrega.
             </p>
-            <button type="submit" className="store-primary-button" disabled={isLoading}>
-              {isLoading ? 'Verificando pedido…' : 'Verificar pedido y continuar a Sandbox'}
+            <button type="submit" className="store-primary-button" disabled={isLoading || isPaying}>
+              {isLoading ? 'Verificando pedido…' : 'Verificar pedido'}
             </button>
           </form>
           {error && <p className="form-message" role="alert">{error}</p>}
           {checkout && (
-            <div className="wompi-checkout">
-              <p>Pedido verificado · referencia {checkout.reference} · pago simulado Sandbox</p>
-              <WompiCheckoutButton checkout={checkout} />
+            <div className="simulation-payment">
+              <p>Pedido verificado · referencia {checkout.reference}</p>
+              <p>Demostración: este botón no realiza ningún cobro.</p>
+              <button
+                className="store-primary-button"
+                type="button"
+                onClick={simulatePayment}
+                disabled={isPaying}
+              >
+                {isPaying ? 'Simulando pago…' : 'Confirmar pago simulado'}
+              </button>
             </div>
           )}
         </div>
@@ -319,7 +306,7 @@ export default function Checkout({ items, userSession }) {
         </aside>
       </div>
       <p className="shop-disclaimer">
-        No se realiza un cobro real. El checkout utiliza el entorno de pruebas Sandbox de Wompi y los datos de precios son demostrativos.
+        Esta es una simulación local: no se solicitan datos de pago ni se realiza ningún cobro. Los precios son demostrativos.
       </p>
     </section>
   );

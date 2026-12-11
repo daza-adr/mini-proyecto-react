@@ -246,9 +246,9 @@ def procesar_consulta(
         return _order_answer(question, usuario_id, db)
     if re.search(r"\b(servicio|servicios|asesoria|recomendacion|acompanamiento)\b", text):
         return _service_answer(db)
-    if re.search(r"\b(pago|pagar|pagos|wompi|tarjeta|metodo de pago)\b", text):
+    if re.search(r"\b(pago|pagar|pagos|tarjeta|metodo de pago)\b", text):
         return _response(
-            "El checkout usa Wompi Sandbox para simular los pagos; no se realiza un cobro real. Las opciones de prueba disponibles aparecen en el proceso de pago.",
+            "El checkout permite simular la aprobación del pago. No solicita datos de tarjeta ni realiza cobros.",
             "Cómo comprar",
             "#como-comprar",
         )
@@ -272,7 +272,7 @@ def procesar_consulta(
         )
     if re.search(r"\b(comprar|compra|checkout|carrito|proceso de compra|como hago una compra)\b", text):
         return _response(
-            "Explora el catálogo, agrega productos al carrito e inicia sesión para continuar. En el checkout confirma tus datos y el total; después puedes probar el pago en Wompi Sandbox. Luego consulta el pedido en “Mis pedidos”. Los pagos son de demostración.",
+            "Explora el catálogo, agrega productos al carrito e inicia sesión para continuar. En el checkout confirma tus datos y el total; después puedes confirmar el pago simulado. Luego consulta el pedido en “Mis pedidos”. No se realiza ningún cobro.",
             "Ir al catálogo",
             "#productos",
         )

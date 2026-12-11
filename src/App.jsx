@@ -228,7 +228,7 @@ export default function App() {
     || isShopPage
   );
   const hashQuery = window.location.hash.split('?')[1] || window.location.search.slice(1);
-  const transactionId = new URLSearchParams(hashQuery).get('id') || '';
+  const orderReference = new URLSearchParams(hashQuery).get('id') || '';
 
   return (
     <div className={`app${adminToken ? ' admin-mode' : ''}${activeSession ? ' has-session' : ''}${section === '#registro' ? ' registration-mode' : ''}${viewportLocked ? ' viewport-locked' : ''}`}>
@@ -274,7 +274,7 @@ export default function App() {
         ) : section === '#mis-pedidos' ? (
           <MyOrders userSession={userSession} onLogout={handleUserLogout} />
         ) : section === '#pago-resultado' ? (
-          <PaymentResult transactionId={transactionId} onPaymentApproved={() => setCart([])} />
+          <PaymentResult orderReference={orderReference} onPaymentApproved={() => setCart([])} />
         ) : productRouteKey ? (
           <ProductDetail productKey={productRouteKey} onAddToCart={addToCart} />
         ) : (

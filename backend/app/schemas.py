@@ -397,16 +397,3 @@ class ChatbotRespuesta(BaseModel):
     respuesta: str
     accion_texto: str | None = None
     accion_url: str | None = None
-
-
-class WompiEventSignature(BaseModel):
-    properties: list[str] = Field(min_length=1, max_length=32)
-    checksum: str = Field(min_length=1, max_length=128)
-
-
-class WompiEventRequest(BaseModel):
-    event: str = Field(min_length=1, max_length=100)
-    data: dict[str, object]
-    environment: str = Field(min_length=1, max_length=20)
-    signature: WompiEventSignature
-    timestamp: int = Field(gt=0)

@@ -214,7 +214,7 @@ export default function Videojuegos() {
           <article>
             <span>03</span>
             <h3>Prueba el checkout</h3>
-            <p>La integración de Wompi está en sandbox: no procesa compras reales.</p>
+            <p>El checkout solo simula el resultado del pago; no realiza cobros.</p>
           </article>
         </div>
         <div className="info-hero-actions">

@@ -84,7 +84,6 @@ class OrdenPago(Base):
     estado_pedido = Column(String(20), nullable=False, default="PENDING")
     monto_centavos = Column(Integer, nullable=False)
     estado = Column(String(20), nullable=False, default="PENDING")
-    transaccion_wompi_id = Column(String(100), nullable=True, unique=True)
     subtotal_centavos = Column(Integer, nullable=False, default=0)
     costos_adicionales_centavos = Column(Integer, nullable=False, default=0)
     detalle_pedido = Column(Text, nullable=False, default="[]")
